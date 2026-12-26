@@ -1,7 +1,7 @@
 """What the API stands on: the database, without which it cannot answer, and the cache."""
 
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Final
@@ -57,7 +57,7 @@ class Services:
 
 
 @asynccontextmanager
-async def opened(settings: Settings, revision: str | None) -> AsyncIterator[Services]:
+async def opened(settings: Settings, revision: str | None) -> AsyncGenerator[Services]:
     """The services, for as long as the process runs."""
     engine = create_async_engine(
         with_driver(settings.database_url.get_secret_value()),

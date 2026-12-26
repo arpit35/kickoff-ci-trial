@@ -349,7 +349,7 @@ services:
     memswap_limit: ${WEB_MEMORY:-128m}
     environment:
       WEB_ENVIRONMENT: local
-      WEB_AUTH_URL: http://localhost:${KEYCLOAK_HOST_PORT:-8180}/realms/app
+      WEB_SIGN_IN_URL: http://localhost:${KEYCLOAK_HOST_PORT:-8180}/realms/app
       WEB_TELEMETRY_URL: ${WEB_TELEMETRY_URL:-}
       WEB_CSP_CONNECT_SRC: "'self' http://localhost:${KEYCLOAK_HOST_PORT:-8180} http://localhost:${STORAGE_HOST_PORT:-8333} ${WEB_TELEMETRY_URL:-}"
       # Empty: a browser that was once told "HTTPS only" for localhost refuses every other project on it.

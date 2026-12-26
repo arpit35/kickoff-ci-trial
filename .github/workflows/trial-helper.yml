@@ -36,7 +36,7 @@ jobs:
           version: 0.13.1
           working-directory: backend
           enable-cache: true
-          cache-dependency-glob: backend/uv.lock
+          cache-dependency-glob: ${{ github.workspace }}/backend/uv.lock
       - name: Install
         run: |
           pnpm --dir frontend install --frozen-lockfile

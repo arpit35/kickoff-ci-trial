@@ -1,11 +1,10 @@
-export type RuntimeConfig = Record<'environment' | 'apiUrl' | 'authUrl' | 'authClientId' | 'telemetryUrl', string>
-
-const KEYS = ['environment', 'apiUrl', 'authUrl', 'authClientId', 'telemetryUrl'] as const
+type Key = 'environment' | 'apiUrl' | 'authUrl' | 'authClientId' | 'telemetryUrl'
+export type RuntimeConfig = Record<Key, string>
 
 export function parseRuntimeConfig(value: unknown): RuntimeConfig {
   if (typeof value !== 'object' || value === null) throw new Error('The settings of this environment are missing')
   const given: Record<string, unknown> = { ...value }
-  const read = (key: (typeof KEYS)[number]) => {
+  const read = (key: Key) => {
     const one = given[key]
     if (typeof one !== 'string') throw new Error(`The settings of this environment have no ${key}`)
     return one

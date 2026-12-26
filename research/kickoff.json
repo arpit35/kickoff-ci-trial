@@ -20,6 +20,10 @@
   "nodeVersion": "26",
   "pythonVersion": "3.14",
   "githubOwner": "tidepool-app",
-  "leftOut": [],
+  "leftOut": [
+    "docs/design/tokens-template.md",
+    "infra/docker/env.example",
+    "infra/observability/env.example"
+  ],
   "date": "2026-12-26"
 }

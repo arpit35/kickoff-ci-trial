@@ -162,6 +162,9 @@ const expand = (text, groups) => text.replace(/\$\{(\d+)\}/g, (_, n) => groups[n
 const replaceIn = (value, source, by) =>
   typeof value === 'string' ? value.replace(regexOf(source, 'g'), (...found) => expand(by, found.filter((each) => typeof each !== 'object'))) : value
 
+/** JSON as Go writes it: it escapes three characters that JavaScript leaves as they are. */
+const jsonOfGo = (value) => JSON.stringify(value)?.replace(/[<>&]/g, (sign) => `\\u00${sign.charCodeAt(0).toString(16)}`)
+
 const CONDITIONS = {
   'kind == SPAN_KIND_SERVER': (record) => record.kind === 'server',
   'not IsString(body)': (record) => typeof record.body !== 'string',
@@ -189,7 +192,7 @@ export function runStatements(statements, record) {
     if (name === 'set') {
       const [value] = rest
       if (value.path) holder[key] = ((from) => from[0][from[1]])(placeOf(record, value.path))
-      else if (value.asText) holder[key] = record.body === undefined ? undefined : JSON.stringify(record.body)
+      else if (value.asText) holder[key] = jsonOfGo(record.body)
       else holder[key] = value.text
     } else if (name === 'delete_key') delete record.attributes[rest[0].text]
     else if (name === 'delete_matching_keys') {

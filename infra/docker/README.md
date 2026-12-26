@@ -39,7 +39,7 @@ tools set both for each lane when the names are listed under `worktrees.ports` i
 The images are ready before the app is. The first slice of each part keeps to these agreements, or changes them here in the same slice.
 
 **Web** (`web.Dockerfile`): `pnpm build` writes to `dist/`, with hashed names under `dist/assets/`. Before its first render the app reads `/config/runtime.json`, which the container
-writes when it starts from `WEB_ENVIRONMENT`, `WEB_API_URL`, `WEB_AUTH_URL`, `WEB_AUTH_CLIENT_ID` and `WEB_TELEMETRY_URL` (`web/templates/`). The build works without a commit in reach and
+writes when it starts from `WEB_ENVIRONMENT`, `WEB_API_URL`, `WEB_SIGN_IN_URL`, `WEB_SIGN_IN_CLIENT_ID` and `WEB_TELEMETRY_URL` (`web/templates/`). The build works without a commit in reach and
 reads `GIT_SHA` for the version.
 
 **API** (`api.Dockerfile`, for every Python service):

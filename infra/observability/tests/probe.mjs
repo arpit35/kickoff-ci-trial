@@ -115,6 +115,11 @@ function parsed(value) {
   }
 }
 
+const SECRETS = [...new Set(MASKED.flatMap(([, , secrets]) => secrets))]
+/** Where a secret is still to be read, with what stands before it: the same one is in several texts of the list. */
+const placesOf = (found, secret) =>
+  found.filter((each) => each.includes(secret)).map((each) => each.slice(Math.max(0, each.indexOf(secret) - 50), each.indexOf(secret) + secret.length))
+
 for (const [signal, body] of Object.entries(SENT)) await call(`${OTLP}/v1/${signal}`, body)
 for (const message of WEB ? TEXTS : []) {
   const log = { message, level: 'info', timestamp: new Date().toISOString(), context: { run } }
@@ -131,10 +136,10 @@ for (const [store, { read, times }] of Object.entries(STORES)) {
     missing = KEPT.filter((each) => count(each) < times)
     if (missing.length > 0) await new Promise((done) => setTimeout(done, 1000))
   }
-  const leaked = MASKED.filter(([, , secrets]) => [secrets].flat().some((secret) => count(secret) > 0))
-  for (const [what] of leaked) console.error(`${store}: ${what} came through`)
+  const leaked = new Set(SECRETS.flatMap((secret) => placesOf(found, secret)))
+  for (const place of leaked) console.error(`${store}: came through: ${JSON.stringify(place)}`)
   for (const each of missing) console.error(`${store}: changed or lost: ${each}`)
-  failed ||= leaked.length > 0 || missing.length > 0
-  console.log(`${store}: ${found.length} texts read, ${leaked.length} secrets, ${missing.length} ordinary texts missing`)
+  failed ||= leaked.size > 0 || missing.length > 0
+  console.log(`${store}: ${found.length} texts read, ${leaked.size} secrets, ${missing.length} ordinary texts missing`)
 }
 process.exitCode = failed ? 1 : 0

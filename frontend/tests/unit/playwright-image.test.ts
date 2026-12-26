@@ -49,4 +49,12 @@ describe('the run', () => {
     expect(run).toContain('PLAYWRIGHT_JUNIT_OUTPUT_FILE=/work/research/x.xml')
     expect(run.slice(-3)).toEqual(['playwright', 'test', '--workers=4'])
   })
+
+  it('writes as the person on Linux, and as the ordinary user of the image elsewhere', () => {
+    const some = { image: 'shop-playwright', name: 'shop-a', root: '/srv/a/shop', memoryGb: 6, env: {}, words: ['test'] }
+    expect(runArguments({ ...some, user: '1000:1000' }).join(' ')).toContain('--name shop-a --user 1000:1000 ')
+    expect(runArguments(some)).not.toContain('--user')
+    const shipped = readFileSync(resolve(import.meta.dirname, '../../playwright.Dockerfile'), 'utf8')
+    expect(shipped.trim().split('\n').at(-1)).toBe('USER pwuser')
+  })
 })

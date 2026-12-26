@@ -63,8 +63,9 @@ declare "clean" {
 			argument.on.value + `, "(?i)((pass(word|wd|phrase|code)([ _-]?hash)?|pwd|token|secret|credentials?|(api|access|private|secret|signing|encryption)[ _-]?key([ _-]?id)?)[^A-Za-z0-9 ]{0,4} *[:=] *[\"'\\\\([]{0,4})([^[:space:],;&\"'<>{}\\\\]|[,;\\\\][^[:space:]\"'\\\\])+", "${1}[REDACTED]")`,
 			// The same in quotation marks, where a value can have blanks.
 			argument.on.value + `, "(?i)((pass(word|wd|phrase|code)([ _-]?hash)?|pwd|token|secret|credentials?|(api|access|private|secret|signing|encryption)[ _-]?key([ _-]?id)?)[^A-Za-z0-9 ]{0,4} *[:=] *[\\\\([]{0,4}[\"'])([^\"']|[\"'][A-Za-z0-9])*[^\"'\\\\]", "${1}[REDACTED]")`,
-			// In the query of an address, also of one that is written into another address.
-			argument.on.value + `, "(?i)(([?&;]|%3f|%26)([a-z0-9_-]*(token|secret|password|signature|credential|key)|sig|code)(=|%3d))[^&# \"'<>\\\\]+", "${1}[REDACTED]")`,
+			// In the query of an address, also of one that is written into another address or into JSON: Go and others write
+			// the & there as \u0026, and so does this collector with a line that was sent as a group of fields.
+			argument.on.value + `, "(?i)(([?&;]|%3f|%26|\\\\u0026)([a-z0-9_-]*(token|secret|password|signature|credential|key)|sig|code)(=|%3d))[^&# \"'<>\\\\]+", "${1}[REDACTED]")`,
 			// A signed token, an email address.
 			argument.on.value + `, "eyJ[A-Za-z0-9_-]{2,}[.][A-Za-z0-9_-]{2,}([.][A-Za-z0-9_-]*)*|[A-Za-z0-9._%+-]+(@|%40)[A-Za-z0-9-]+([.][A-Za-z0-9-]+)*[.][A-Za-z]{2,}", "[REDACTED]")`,
 			// Keys that one knows by their beginning. Add those of the services you use here, and in browser.alloy.

@@ -65,11 +65,12 @@ const given = ['CI', 'GITHUB_ACTIONS', 'E2E_BASE_URL', 'PLAYWRIGHT_JUNIT_OUTPUT_
 const env = {
   ...Object.fromEntries(given),
   ...(isPictures ? { E2E_PICTURES: '1' } : {}),
-  // Linux alone knows owners in a mounted folder; on Windows and macOS Docker gives the files to the person by itself.
-  ...(process.platform === 'linux' ? { OWNER: `${process.getuid?.()}:${process.getgid?.()}` } : {}),
 }
+// Linux alone knows owners in a mounted folder; on Windows and macOS Docker gives the files to the person by itself.
+const user = process.platform === 'linux' ? `${process.getuid?.()}:${process.getgid?.()}` : undefined
 const run = runArguments({
   ...{ image, name, root, memoryGb, env },
+  ...(user && { user }),
   words: [
     'test',
     `--workers=${workersFor(memoryGb, availableParallelism())}`,

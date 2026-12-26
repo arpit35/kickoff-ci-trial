@@ -42,6 +42,7 @@ export const MASKED = [
   ['a signed address', `https://files.example.com/a.bin?X-Amz-Expires=900&X-Amz-Signature=${HEX}`, HEX],
   ['a code in an address', `GET /auth/callback?state=1&code=${TOKEN}`, TOKEN],
   ['a code in an address inside an address', `/sign-in?next=%2Fcallback%3Fcode%3D${TOKEN}`, TOKEN],
+  ['a code in an address that JSON has escaped', String.raw`{"url":"/auth/callback?state=1\u0026code=${TOKEN}"}`, TOKEN],
   ['a signed token', `the token ${JWT} has expired`, JWT],
   ['an email address', `no account for ${EMAIL}`, EMAIL],
   ['an email address in the query of an address', `/search?q=${EMAIL.replace('@', '%40')}`, 'lovelace'],

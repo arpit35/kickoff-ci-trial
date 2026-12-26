@@ -109,7 +109,8 @@ jobs:
           version: ${{ matrix.uvVersion }}
           working-directory: ${{ matrix.folder }}
           enable-cache: true
-          cache-dependency-glob: ${{ matrix.lockfile }}
+          # Whole, because this action looks for it from its working directory.
+          cache-dependency-glob: ${{ github.workspace }}/${{ matrix.lockfile }}
       - if: matrix.toolchain == 'go'
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:

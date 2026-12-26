@@ -32,6 +32,7 @@ const PLACES = {
   'an attribute of the service that logs': inAttribute('log resource'),
   'a log line': (text) => through('log log', { body: text }).body,
   'a log line in JSON': (text) => inJson(text, (line) => through('log log', { body: line }).body),
+  'a log line that is a group of fields': (text) => JSON.parse(through('log log', { body: { event: text } }).body).event,
   'an attribute of the service that measures': inAttribute('metric resource'),
   ...(browser && {
     'a line from a browser': (text) => runStages(browser, 'browser', text),

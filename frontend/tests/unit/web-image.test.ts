@@ -11,13 +11,13 @@ const dockerfile = `
 ENV NGINX_ENVSUBST_FILTER=^WEB_ \\
     WEB_ENVIRONMENT=production \\
     WEB_API_URL=/api \\
-    WEB_AUTH_URL= \\
+    WEB_SIGN_IN_URL= \\
     WEB_CSP="'self' https://a.example"
 `
 const conf = `
 # add_header X-Old "a line that is off" always;
 add_header Content-Security-Policy "default-src 'none'; connect-src \${WEB_CSP}" always;
-add_header Strict-Transport-Security "\${WEB_AUTH_URL}" always;
+add_header Strict-Transport-Security "\${WEB_SIGN_IN_URL}" always;
 `
 
 describe('the values of the image', () => {
@@ -25,7 +25,7 @@ describe('the values of the image', () => {
     expect(imageValues(dockerfile)).toEqual({
       WEB_ENVIRONMENT: 'production',
       WEB_API_URL: '/api',
-      WEB_AUTH_URL: '',
+      WEB_SIGN_IN_URL: '',
       WEB_CSP: "'self' https://a.example",
     })
   })

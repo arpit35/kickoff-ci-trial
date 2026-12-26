@@ -67,7 +67,7 @@ loki.process "browser" {
 
 	// In the query of an address.
 	stage.replace {
-		expression = `(?i)(?:[?&;]|%3f|%26)(?:[a-z0-9_-]*(?:token|secret|password|signature|credential|key)|sig|code)(?:=|%3d)([^&# "'<>\\]+)`
+		expression = `(?i)(?:[?&;]|%3f|%26|\\u0026)(?:[a-z0-9_-]*(?:token|secret|password|signature|credential|key)|sig|code)(?:=|%3d)([^&# "'<>\\]+)`
 		replace    = "[REDACTED]"
 	}
 

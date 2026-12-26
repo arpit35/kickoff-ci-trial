@@ -28,8 +28,8 @@ web_check_says='an https:// address (http:// only for localhost)'
 
 web_check WEB_ENVIRONMENT "$WEB_ENVIRONMENT" '[a-z][a-z0-9-]*' 'a short name like production'
 web_check WEB_API_URL "$WEB_API_URL" "/([A-Za-z0-9._~%-][A-Za-z0-9._~%/-]*)?|$web_check_url" "a path like /api, or $web_check_says"
-web_check WEB_AUTH_URL "$WEB_AUTH_URL" "|$web_check_url" "empty or $web_check_says"
-web_check WEB_AUTH_CLIENT_ID "$WEB_AUTH_CLIENT_ID" '[A-Za-z0-9._-]+' 'the id of the client in the sign-in service'
+web_check WEB_SIGN_IN_URL "$WEB_SIGN_IN_URL" "|$web_check_url" "empty or $web_check_says"
+web_check WEB_SIGN_IN_CLIENT_ID "$WEB_SIGN_IN_CLIENT_ID" '[A-Za-z0-9._-]+' 'the id of the client in the sign-in service'
 web_check WEB_TELEMETRY_URL "$WEB_TELEMETRY_URL" "|$web_check_url" "empty or $web_check_says"
 web_check WEB_CSP_CONNECT_SRC "$WEB_CSP_CONNECT_SRC" " *($web_check_source)( +($web_check_source))* *" "'self' and https:// or wss:// addresses with blanks between them"
 web_check WEB_HSTS "$WEB_HSTS" '|max-age=[0-9]+(; ?includeSubDomains)?(; ?preload)?' 'empty or like max-age=31536000; includeSubDomains'

@@ -31,21 +31,29 @@ export function inContainer(word: string, root: string, isWindows = process.plat
 export const workersFor = (memoryGb: number, processors: number) =>
   Math.max(1, Math.min(Math.floor(processors / 2), Math.floor((memoryGb - 2.5) / 0.8)))
 
-/** Installs, runs Playwright, and gives what it wrote back to the person: in the container it is all root's. */
+/** A home of its own, because Firefox starts in no other's. Then the packages, then Playwright. */
 const SCRIPT = `
+export HOME="$(mktemp -d)"
 pnpm install --frozen-lockfile --store-dir /tmp/pnpm-store >/tmp/install.log 2>&1 || { cat /tmp/install.log; exit 1; }
-pnpm exec playwright "$@"
-code=$?
-[ -z "$OWNER" ] || chown -R "$OWNER" e2e test-results playwright-report ../research/delivery/logs 2>/dev/null
-exit $code`
+exec pnpm exec playwright "$@"`
 
-type Run = { image: string; name: string; root: string; memoryGb: number; env: Record<string, string>; words: string[] }
+type Run = {
+  image: string
+  name: string
+  root: string
+  memoryGb: number
+  /** `number:number` of the person whose files the container writes. Without it the image's own user. */
+  user?: string
+  env: Record<string, string>
+  words: string[]
+}
 
 /** The words after `docker` for one run. */
-export function runArguments({ image, name, root, memoryGb, env, words }: Run): string[] {
+export function runArguments({ image, name, root, memoryGb, user, env, words }: Run): string[] {
   const app = `${WORK}/frontend`
   return [
     ...['run', '--rm', '--init', '--name', name],
+    ...(user ? ['--user', user] : []),
     // The same number twice: without swap a run that needs too much fails, and does not slow the machine down for hours.
     ...['--memory', `${memoryGb}g`, '--memory-swap', `${memoryGb}g`],
     // Its own packages: those of the computer are for another system.
