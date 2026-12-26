@@ -20,6 +20,7 @@ expect 0 "every panel shows numbers" "0 queries without a number" node .github/t
 echo "== a trace, from the page's server to the database"
 trace=$(curl -fsS -G http://localhost:3200/api/search --data-urlencode 'q={ resource.service.name = "api" && name =~ ".*habits.*" }' | jq -r '.traces[0].traceID')
 curl -fsS "http://localhost:3200/api/v2/traces/$trace" | jq -c '.trace.resourceSpans[].scopeSpans[].spans[] | [.name, .kind, .status, [.attributes[]? | "\(.key)=\(.value | to_entries[0].value)"]]' | head -20
+holds "a stack in a trace is whole" bash -c '! docker compose logs tempo | grep "attributes truncated"'
 echo "== labels that Prometheus keeps of the API"; prom 'topk(3, http_server_request_duration_seconds_count)'; prom 'count by (__name__) ({service_name="api"})' | head
 echo "== a warning in the log store"; curl -fsS -G http://localhost:3110/loki/api/v1/query_range --data-urlencode 'query={service_name="api"} | severity_text=~"(?i)(warn|error).*"' --data-urlencode limit=2 | jq -c '.data.result[0]' | cut -c1-900
 mkdir "$TEMP/shot" && cp .github/trial/shot.mjs "$TEMP/shot/" && npm install --silent --prefix "$TEMP/shot" playwright > /dev/null && (cd "$TEMP/shot" && npx playwright install --with-deps chromium > /dev/null 2>&1; node shot.mjs "$(value GRAFANA_ADMIN_PASSWORD "$ROOT/.env")" "$KEPT")
