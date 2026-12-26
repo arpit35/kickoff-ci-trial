@@ -52,12 +52,13 @@ jobs:
           TRIAL: ${{ matrix.trial }}
           STACK_RESTART: on-failure:3
         run: |
+          mkdir -p "$RUNNER_TEMP/kept"
           docker version --format 'Engine {{.Server.Version}}'
           docker info --format 'Images in {{.Driver}} {{.DriverStatus}}'
           case "$TRIAL" in
             alarm-*) bash .github/trial/alarm.sh "${TRIAL#alarm-}" ;;
             *) bash ".github/trial/$TRIAL.sh" ;;
-          esac
+          esac 2>&1 | tee "$RUNNER_TEMP/kept/log.txt"
       - name: What is running, and its last words
         if: failure()
         run: |

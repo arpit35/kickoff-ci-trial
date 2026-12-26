@@ -1,14 +1,14 @@
 # The database's roles, then backup and restore, each promise and each refusal.
 . .github/trial/lib.sh
 node infra/docker/init-env.mjs
-expect 0 "core and backup get healthy" - docker compose --profile core --profile backup up -d --wait --wait-timeout 600
+expect 0 "core, auth and backup get healthy" - docker compose --profile core --profile auth --profile backup up -d --wait --wait-timeout 600
 expect 0 "the migrator makes tables" - sql -U migrator -d app -c "
   create table alembic_version (version_num text not null); insert into alembic_version values ('0001');
   create table notes (id int generated always as identity primary key, owner int not null, body text not null);
   insert into notes (owner, body) select n % 7, repeat(md5(n::text), 40) from generate_series(1, 60000) n;
   alter table notes enable row level security; alter table notes force row level security;
   create policy mine on notes using (owner = 1);"
-expect 0 "the app reads and writes rows, its own only" 8571 sql -U app -d app -c "insert into notes (owner, body) values (1, 'x')" -c "delete from notes where body = 'x'" -c "select count(*) from notes"
+expect 0 "the app reads and writes rows, its own only" 8572 sql -U app -d app -c "insert into notes (owner, body) values (1, 'x')" -c "delete from notes where body = 'x'" -c "select count(*) from notes"
 expect 1 "the app cannot change a table" "must be owner" sql -U app -d app -c "alter table notes add column more int"
 expect 0 "backup sees every row behind row-level security" 60000 sql -U backup -d app -c "select count(*) from notes"
 expect 1 "backup cannot write" "read-only" sql -U backup -d app -c "insert into notes (owner, body) values (1, 'x')"

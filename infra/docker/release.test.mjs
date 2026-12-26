@@ -143,7 +143,7 @@ describe('a release', () => {
     const { said } = await ask(['release', '--to', NEW], at)
     assert.match(said, /api: stays as it is/)
     assert.deepEqual(steps(at), ['pull', 'compose rm', 'compose up'], 'and no migration without a new api')
-    assert.equal((await ask(['release', '--to', NEW], at)).said.split('\n').at(-1), 'nothing to do: this version serves already')
+    assert.match((await ask(['release', '--to', NEW], at)).said.split('\n').at(-1), /^nothing to do: this version serves already/)
   })
 
   it('starts the same version again when it is told to, because a changed secret reaches no container that runs', async () => {

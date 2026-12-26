@@ -22,7 +22,7 @@ expect 1 "check-live when nobody answers" - node infra/docker/check-live.mjs --u
 expect 0 "the certificate of a real address" "days" node infra/docker/check-live.mjs --url https://docs.docker.com --skip settings --skip headers --skip page
 PG=$(sed -n 's/.*POSTGRES_IMAGE:-\([^}]*\)}.*/\1/p' compose.yaml | head -1)
 unsigned() { cosign verify --certificate-identity https://github.com/a/b/.github/workflows/images.yml@refs/heads/main --certificate-oidc-issuer https://token.actions.githubusercontent.com --output json "$PG"; }
-expect 1 "cosign refuses Postgres, which we never signed" - unsigned
+expect 10 "cosign refuses Postgres, which we never signed" - unsigned
 last=$(unsigned 2>&1 | grep -v '^[[:space:]]*$' | tail -1)
 echo "its last line: $last"
 holds "in words that --control knows" grep -qiE "no signatures? found|no matching signatures" <<<"$last"
