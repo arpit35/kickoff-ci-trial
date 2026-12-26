@@ -31,6 +31,11 @@ expect 1 "an image that somebody else signed is refused" "it has no signature of
 sign ours "$api1"
 expect 0 "check, with Postgres as the image we never signed" "refused, as it has to be" $R check --to HEAD --control "$PG"
 expect 1 "a control that we did sign is found out" "proves nothing" $R check --to HEAD --control "$web1"
+docker tag "${api1%@*}:sha-$one" localhost:5000/some/other:1 && docker push -q localhost:5000/some/other:1 > /dev/null
+other="localhost:5000/some/other@${api1#*@}"
+# In another repository the signatures of the first one are not to be seen.
+sign cosign "$other"
+expect 0 "an image that somebody else signed will do as control too" "refused, as it has to be" $R check --to HEAD --control "$other"
 expect 0 "the first release by commit, from the registry" "released" $R release --to HEAD
 holds "it serves in api" runs api one
 holds "and is known by its digest" grep -q '@sha256:' <<<"$(docker inspect --format '{{.Config.Image}}' "$(docker compose ps --quiet api)")"

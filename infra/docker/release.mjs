@@ -300,7 +300,8 @@ function chosen(options, settings, { run, git, log }) {
   }
   if (options.control) {
     const problem = signatureProblem(options.control, settings.signer, run)
-    if (!/no signatures? found|no matching signatures/i.test(problem ?? '')) problems.push(`the check of signatures proves nothing: it said "${problem ?? 'signed by us'}" about ${options.control}, which we never signed`)
+    // The last one is an image that somebody else signed.
+    if (!/no signatures? found|no matching (signatures|attestations)/i.test(problem ?? '')) problems.push(`the check of signatures proves nothing: it said "${problem ?? 'signed by us'}" about ${options.control}, which we never signed`)
     else log(`${options.control}: refused, as it has to be`)
   }
   if (problems.length) throw new Refusal(problems.join('\n'))

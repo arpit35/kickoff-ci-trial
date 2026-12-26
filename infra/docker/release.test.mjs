@@ -79,7 +79,7 @@ function host(state = {}) {
     if (program === 'cosign') {
       if (at.cosign === 'missing') return { ok: false, missing: true, out: '', err: 'ENOENT' }
       const image = args.at(-1)
-      if (!at.signed(image)) return say('Error: no signatures found', false)
+      if (!at.signed(image)) return say(at.refusal ?? 'Error: no signatures found', false)
       return say(JSON.stringify([{ critical: { image: { 'docker-manifest-digest': image.split('@')[1] } }, optional: { Subject: IDENTITY } }]))
     }
     const [command, ...rest] = args
@@ -201,7 +201,10 @@ describe('what is refused, before anything has changed', () => {
     const control = `docker.io/library/postgres:18@${digest('d')}`
     assert.match(await refused({}, ['check', '--to', NEW, '--control', control]), /proves nothing: it said "signed by us"/)
     const at = host({ begin: begin('a'), signed: (image) => image !== control })
-    assert.equal((await ask(['check', '--to', NEW, '--control', control], at)).code, EXIT.done)
+    for (const refusal of ['Error: no signatures found', 'Error: no matching attestations: failed to verify signature']) {
+      assert.equal((await ask(['check', '--to', NEW, '--control', control], Object.assign(at, { refusal }))).code, EXIT.done)
+    }
+    assert.match((await ask(['check', '--to', NEW, '--control', control], Object.assign(at, { refusal: 'Error: no route to host' }))).said, /proves nothing: it said ".*no route to host/)
   })
 
   it('an image of this machine anywhere but on the local stack', async () => {
