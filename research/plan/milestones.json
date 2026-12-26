@@ -1,0 +1,104 @@
+{
+  "releases": [
+    {
+      "id": "R1",
+      "title": "The trial",
+      "goal": "The set-up is proven with a small product."
+    }
+  ],
+  "milestones": [
+    {
+      "id": "M0",
+      "title": "The first habit",
+      "release": "R1",
+      "goal": "Somebody can write down a habit and find out whom to ask.",
+      "sliceIds": [
+        "S-001"
+      ],
+      "e2eScenarios": [
+        {
+          "id": "M0-1",
+          "title": "Somebody writes down the first habit of the group",
+          "steps": [
+            "Open the app.",
+            "Press \"Add an item\"."
+          ],
+          "expected": [
+            "1: It says that nothing is here yet.",
+            "2: The list has one entry, and the words for the empty list are gone."
+          ]
+        },
+        {
+          "id": "M0-2",
+          "title": "Somebody finds out whom to ask, and comes back",
+          "steps": [
+            "Open the app.",
+            "Open \"About\".",
+            "Go back."
+          ],
+          "expected": [
+            "2: The address of support is there.",
+            "3: The list is there again."
+          ]
+        }
+      ],
+      "matrix": {
+        "browsers": [
+          "chromium",
+          "firefox",
+          "webkit"
+        ],
+        "os": [
+          "windows",
+          "linux",
+          "macos"
+        ],
+        "viewports": [
+          {
+            "name": "phone-small",
+            "width": 360,
+            "height": 740
+          },
+          {
+            "name": "phone-large",
+            "width": 430,
+            "height": 932
+          },
+          {
+            "name": "tablet",
+            "width": 820,
+            "height": 1180
+          },
+          {
+            "name": "tablet-landscape",
+            "width": 1180,
+            "height": 820
+          },
+          {
+            "name": "laptop",
+            "width": 1366,
+            "height": 768
+          },
+          {
+            "name": "desktop",
+            "width": 1920,
+            "height": 1080
+          },
+          {
+            "name": "desktop-wide",
+            "width": 2560,
+            "height": 1440
+          }
+        ],
+        "leftOut": [],
+        "policy": "Every scenario in every cell."
+      },
+      "releaseGate": [
+        "Every scenario is green on every system, in every browser and at every size (§2.2, §3.1).",
+        "The checks of CI are green (§3.5)."
+      ],
+      "status": "planned",
+      "goNoGo": null
+    }
+  ]
+}

@@ -1,0 +1,129 @@
+# frontend/CLAUDE.md
+
+Rules for the web app in `frontend/`, a standalone pnpm project. Read them together with the root [`CLAUDE.md`](../CLAUDE.md), which holds the
+workflow, the definition of done and the commit rules. Paths are relative to `frontend/` unless they start at the repository root.
+
+## Stack
+
+Changing a piece needs an ADR and the owner's yes. The exact versions are in `package.json`; why each was chosen is in the stack's ADR.
+
+| Job | Choice |
+|---|---|
+| Build | Vite, with the React Compiler |
+| Language | TypeScript, as strict as `tsconfig.base.json` says |
+| UI | React, Tailwind CSS (configured in CSS), shadcn/ui on one primitive library, `lucide-react` icons |
+| Routing | React Router, library mode |
+| Data from the server | TanStack Query, with a client generated from the API's OpenAPI document |
+| Shared client state | Zustand |
+| Tests | Vitest and React Testing Library (jsdom), Playwright with axe (browser) |
+| Lint and format | ESLint for this folder, Prettier for the whole repository |
+| Package manager | pnpm, pinned by `packageManager`; Node 26, pinned in `.nvmrc` and `engines` |
+
+Left out so far, because nothing needs it yet: the React Compiler, TanStack Query, Zustand, icons.
+
+The settings came with the set-up: `tsconfig*.json`, `eslint.config.js`, `.prettierrc.json`, `vitest.config.ts`, `playwright.config.ts`, `ports.ts`. Those that can hold a comment name at the top the packages and scripts
+they expect. What they enforce is not repeated here. A rule is switched off for one line, with its reason beside it, never in the settings to get green.
+
+## Structure
+
+Feature first: a feature owns its components, state, types and helpers, so that a slice stays inside few folders.
+
+- `src/features/<name>/`: everything that feature owns (`components/`, `store/`, `hooks/`, `lib/`, `types.ts`).
+- `src/components/ui/`: shadcn primitives, added with its CLI, nothing of the product in them. Edit one only for a real need, with a comment saying why. The strict types can ask for it, where a value may be missing.
+- `src/components/layout/`: the shell shared by all routes. It owns the header, the skip link and the one `main`; a page renders none of them.
+- `src/pages/`: one file a route, composing features. Every route is declared once, in `src/lib/routes.ts`, and loaded lazily.
+- `src/hooks/`, `src/stores/`, `src/lib/`: only what several features use. What one feature uses lives in that feature.
+- `tests/unit/`, `tests/component/`, `e2e/`: tests, each with its `helpers/`. `tests/guards/` holds lists and rules to the code and runs with every slice.
+
+## Code
+
+- Import through `@/…`, in the order external, `@/…`, relative. Nothing from outside `frontend/` and `shared/`: the image has only these two, so it would build here and fail there.
+- No unexplained cast. Take `unknown` and narrow it. Parse what comes from outside (API, storage, URL) at the edge.
+- Function components with a `type Props`, short enough to read at once, so extract early. Effects only to synchronise with something outside React.
+- What people wrote is shown as text. If it must be formatted, then by a parser with a short list of what it allows, and links go to http, https and mailto only.
+- An override for a hole in an indirect package is as narrow as the hole, gives its reason and says when it goes.
+
+## Styling
+
+- Tailwind utilities composed with `cn()` from `@/lib/utils`. No second styling system.
+- Design tokens only, never a raw colour, font or shadow. A new token goes into `src/index.css` and the record's `tokens.md` together, with its contrast pairs; a guard compares and measures.
+- `src/index.css` holds the tokens and what every screen needs, each with its reason. Component styles do not go there.
+- Before any UI work read [`docs/design/app-ui-rules.md`](../docs/design/app-ui-rules.md) and the design of record in
+  [`docs/design/`](../docs/design/README.md). Order of precedence: `CLAUDE.md` > the design of record > `ui-ux-pro-max` > 21st.dev references. The app never uses `motionsites-web-builder`.
+
+## First paint
+
+- No inline script in `index.html`: the content policy refuses it, also the usual one against a flash of the wrong theme. The theme stands in the markup or comes from a small file of its own. `lang` and `color-scheme` are set there.
+- Fonts are our own files, each with its source, version, checksum and licence beside it, and a fallback of the same width. Preload `/config/runtime.json` and only the fonts of the first screen, with `crossorigin`.
+- Reading the browser's storage can throw (private windows, company settings). The app starts all the same.
+
+## State
+
+| Kind | Where |
+|---|---|
+| Data from the server | TanStack Query. Hooks live beside their feature; keys come from a factory (`['items', 'list', filters]`) |
+| Shared client state | A Zustand store in the feature that owns it |
+| The state of one component | `useState` |
+| What a link should bring back: filters, tabs, selection | The URL |
+
+- Never copy server data into a store. Two copies of one truth disagree sooner or later.
+- Persist only what must survive a reload, by an explicit list of fields, with a version and a migration. Never tokens or personal data. One stored copy of each old version stays in the tests, and a test opens it.
+- Read a store through a narrow selector, so that a keystroke does not render the whole page.
+
+## Errors, loading, empty
+
+- Every surface that loads something has four designed states: loading, empty, error, and filled. An error says what happened and what to do next, with a retry when one helps.
+- API errors are problem+json. Map a problem's `code` to words in one copy file for each feature, typed so that a code without words does not compile; never show a raw message or a status code.
+- A failed mutation is reported once, by the query client. An error boundary around each route and each independent panel keeps the rest usable.
+- Say what an action did through the shell's one live region (`announce()`), never through a live region of your own.
+- Numbers, amounts and dates are written by one module in `src/lib/`, so that the same value looks the same everywhere.
+
+## API
+
+- The types and the client are generated from the committed OpenAPI document (`pnpm gen:api`). Never edit them, never hand-write a request type.
+- Every request has a deadline. One that was cancelled, because somebody left the page, says nothing.
+- Send an `Idempotency-Key` with a POST that creates something. Undo is better than "Are you sure?" where it is possible.
+- When the product stores files: they go straight to object storage through a short-lived signed URL, so that a large one never ties up the API.
+- Tokens stay in memory, never in `localStorage`, where any script on the page can read them.
+- The address to return to after sign-in stays inside the app: `//host`, a backslash, dot segments and other schemes are refused, with a test. Otherwise our sign-in sends people to any site.
+
+## Environment
+
+- **The same in every environment**: a `VITE_*` constant, typed in `src/vite-env.d.ts`, read in `src/lib/env.ts` alone, with its default there. It is public: it ends up in the bundle.
+- **Different between environments** (API address, telemetry, sign-in): the public file `/config/runtime.json`, which the web container writes at its start and `src/lib/runtime-config.ts` reads once before the
+  first render. So one image is built, tested and promoted unchanged. The dev and preview servers serve it too (`scripts/lib/web-image.ts`). It is checked: a bad one shows a screen that says so, and nothing is guessed.
+- Sign-in comes back to `/auth/callback`. Each new setting is documented in `frontend/.env.example` and the README. Local values go into `.env.local`, which git ignores.
+
+## Telemetry
+
+- Errors, web vitals, and views named after the route pattern (`/teams/:teamId`), never the address itself. No names, text, tokens or query strings.
+
+## Testing
+
+| What changed | Where |
+|---|---|
+| Stores, pure functions, mapping | `tests/unit/` |
+| What a component renders, its props, its interaction | `tests/component/` |
+| Anything that needs real layout (canvas, drag, virtual list, scroll) or crosses screens | `e2e/<area>*.spec.ts` |
+| A new interactive control or dialog | the same spec of its area, with axe through `e2e/helpers/axe.ts`. One file with the accessibility of all screens grows until every slice waits for it |
+| A new screen | `e2e/screens.ts`, which the layout, accessibility and header checks go through |
+| A deliberate change of a signature element | `e2e/*.visual.spec.ts` |
+
+- Find things as a user does: `getByRole`, `getByLabelText`. Set state up through a store or storage, not by clicking, unless the clicking is the subject.
+- jsdom has no layout. Do not mock measurements to force a layout test into it; write it in `e2e/`.
+- Fake the network at its edge, typed from the generated API types, so that a changed contract breaks the test. The answers of another company's service are recorded once by a script and played back; the normal suite never reaches the network.
+- To see "loading", hold the answer back with a promise. Load a lazy part before the first test, or that one runs out of time on a busy machine. Never compare page elements as objects: it does not end.
+- That something does not get slower with more data is tested by counting renders and requests, in an ordinary test. A clock in one turns a busy machine into a failure; budgets in milliseconds live in their own suite.
+- Undo, writing and reading back, sorting: let a generator make the cases. It is a new package, so the owner decides.
+- The browser tests run in each browser at each size of `plan.testMatrix`, as `<browser>-<size>`; read [`e2e/README.md`](e2e/README.md) before the first one. Tag a test `@sizes` when its screen changes its layout with the width, `@mouse` when it needs one and `@touch` when it needs a finger.
+- Not worth a test: the primitives in `src/components/ui/`, a library's own behaviour, exact class strings.
+- Exclude a file from the coverage only when jsdom cannot run it, with the reason beside it.
+- Pictures are compared in one pinned Linux alone (`scripts/playwright-docker.ts`), because fonts differ between systems. Look at every changed picture before it is committed.
+
+## Commands
+
+Run them in `frontend/`, or from the root with `pnpm -C frontend <script>`: `dev`, `build`, `preview`, `typecheck`, `lint`, `format:check`, `test`, `test:coverage`, `test:e2e`, `test:visual`,
+`test:visual:update`, `gen:api`, and `test:all` for all the checks in turn. Agents check a slice with `verify.mjs` (root `CLAUDE.md`), not with `test:all`.
+
+- Format only the files you changed: another agent's work may be in the same tree. Prettier skips what `.prettierignore` names, among it the delivery records, the skills and the worktrees of other slices.
+- Two worktrees never share a server: the ports come from `DEV_PORT`, `PREVIEW_PORT` and `E2E_PORT` (`ports.ts`).

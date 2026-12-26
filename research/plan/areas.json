@@ -1,0 +1,31 @@
+{
+  "areas": [
+    {
+      "id": "LST",
+      "name": "The list",
+      "order": 1,
+      "purpose": "Holds the habits of a group.",
+      "whoUsesIt": "Everybody in the group.",
+      "route": "/",
+      "regions": [
+        "The header",
+        "The list",
+        "The button"
+      ]
+    }
+  ],
+  "visionDeferred": [
+    {
+      "ref": "§1.3",
+      "why": "Nobody pays, so nothing has to be built."
+    },
+    {
+      "ref": "§3.6",
+      "why": "There since the tokens of docs/design/plain/."
+    },
+    {
+      "ref": "§3.7",
+      "why": "There since the rules in CLAUDE.md."
+    }
+  ]
+}

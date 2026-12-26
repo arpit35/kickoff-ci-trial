@@ -1,0 +1,107 @@
+{
+  "project": { "name": "Tidepool", "slug": "tidepool", "tagline": "A shared habit tracker for small groups" },
+  "maxAgents": 3,
+  "lanes": "single",
+  "defaultBranch": "main",
+  "worktrees": { "root": ".claude/worktrees", "portBase": 20000, "portStep": 100 },
+  "uiSkills": { "app": "ui-ux-pro-max", "site": "motionsites-web-builder" },
+  "plan": {
+    "folders": { "app": "frontend", "site": "site" },
+    "testMatrix": {
+      "browsers": ["chromium", "firefox", "webkit"],
+      "viewports": [
+        { "name": "phone-small", "width": 360, "height": 740, "touch": true, "tests": "all" },
+        { "name": "phone-large", "width": 430, "height": 932, "touch": true, "tests": "layout" },
+        { "name": "tablet", "width": 820, "height": 1180, "touch": true, "tests": "layout" },
+        { "name": "tablet-landscape", "width": 1180, "height": 820, "touch": true, "tests": "layout" },
+        { "name": "laptop", "width": 1366, "height": 768, "touch": false, "tests": "layout" },
+        { "name": "desktop", "width": 1920, "height": 1080, "touch": false, "tests": "all" },
+        { "name": "desktop-wide", "width": 2560, "height": 1440, "touch": false, "tests": "layout" }
+      ],
+      "systems": ["windows", "linux", "macos"]
+    },
+    "sizing": {
+      "scale": 1, "session": 300000, "perFeature": 15000, "perCriterion": 20000, "perLine": 150, "perFileToRead": 5000,
+      "limit": 700000, "maxCriteria": 11, "maxLines": 1500, "maxFeatures": 5
+    }
+  },
+  "records": { "fold": true, "format": null },
+  "commit": {
+    "pattern": "^(feat|fix|docs|test|refactor|perf|style|chore|ci|build|revert)(\\([^)]+\\))?!?: \\S",
+    "maxSubject": 72, "recordsPrefix": "chore(delivery): "
+  },
+  "defectAreas": [
+    "acceptance", "scope", "production", "interface", "a11y", "tests", "observability", "security", "data", "deps",
+    "docs", "process"
+  ],
+  "scan": { "semgrepRules": ["p/default"] },
+  "verify": {
+    "repeats": 5,
+    "proofRuns": 20,
+    "maxReruns": 2,
+    "wideFailure": 3,
+    "hubLimit": 12,
+    "coverage": 90,
+    "parallel": 2,
+    "env": { "CI": "true", "NO_COLOR": "1" },
+    "records": [
+      "research/PROGRESS.md", "research/delivery/actuals.csv", "research/delivery/followups.md",
+      "research/delivery/decisions-log.md", "research/delivery/owner-actions.md", "research/delivery/reports/**",
+      "research/delivery/briefs/**", "research/delivery/milestones/**"
+    ],
+    "notChecked": [
+      { "files": ["**/*.md", "docs/**"], "why": "documents: people read them" },
+      {
+        "files": ["research/**", "!research/**/*.mjs"],
+        "why": "research, plan and records: the steps plan and records hold them at the milestone"
+      },
+      { "files": [".claude/**"], "why": "agents and skills: they work on the next run, not in the product" },
+      {
+        "files": [".editorconfig", ".gitattributes", "**/.*ignore", "**/.gitkeep", "LICENSE*", ".env.example"],
+        "why": "settings of git and of editors, licences, examples"
+      }
+    ],
+    "steps": [
+      {
+        "id": "conflict-markers", "kind": "static",
+        "command": ["node", "research/delivery/tools/conflict-markers.mjs", "--base", "{base}"]
+      },
+      {
+        "id": "secrets", "kind": "scan", "modes": ["own", "check", "full"], "cheap": true, "ifMissing": "note",
+        "argsIf": { ".github/scanners/gitleaks.toml": ["--config", "{root}/.github/scanners/gitleaks.toml"] },
+        "command": ["gitleaks", "git", ".", "--redact", "--no-banner", "--verbose"],
+        "scoped": ["gitleaks", "dir", "{changedDir}", "--redact", "--no-banner", "--verbose"]
+      },
+      {
+        "id": "delivery-tools", "kind": "custom", "modes": ["own", "check", "full"],
+        "inputs": [
+          "research/**/*.mjs", "research/delivery/delivery.config.json", "research/delivery/steps/*.json",
+          "research/artifact/src/**"
+        ],
+        "command": ["node", "--test", "research/**/*.test.mjs"]
+      },
+      {
+        "id": "plan", "kind": "static", "modes": ["full"],
+        "command": ["node", "research/plan/build-roadmap.mjs", "--strict", "--check", "--quiet"]
+      },
+      {
+        "id": "static-analysis", "kind": "scan", "ifMissing": "note",
+        "files": [
+          "**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts,vue,svelte,py,go,rs,java,kt,kts,scala,swift,cs,rb,php,c,cc,cpp,h,hpp,sh,tf,yml,yaml}",
+          "**/*Dockerfile", "!research/**", "!docs/**", "!.claude/**"
+        ],
+        "command": [
+          "semgrep", "scan", "--metrics", "off", "--error", "--severity", "ERROR", "--config={rule}",
+          "--exclude=research", "--exclude=docs", "--exclude=.claude", "."
+        ],
+        "scoped": [
+          "semgrep", "scan", "--metrics", "off", "--error", "--severity", "ERROR", "--config={rule}", "{file}"
+        ]
+      },
+      {
+        "id": "records", "kind": "custom", "modes": ["full"], "order": 9, "lock": false,
+        "command": ["node", "research/delivery/tools/check-records.mjs"]
+      }
+    ]
+  }
+}

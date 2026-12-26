@@ -1,0 +1,116 @@
+# backend/CLAUDE.md
+
+Rules for the Python services in `backend/`. Read them together with the root [`CLAUDE.md`](../CLAUDE.md), which holds the workflow, the definition of done and
+the commit rules. Paths are relative to `backend/` unless they start at the repository root.
+
+## Stack
+
+Changing a piece needs an ADR and the owner's yes. The exact versions are in `uv.lock`; why each was chosen is in the stack's ADR.
+
+| Job | Choice |
+|---|---|
+| Language and packages | Python 3.14, one uv workspace, `uv.lock` committed, installed with `uv sync --frozen` |
+| API | FastAPI, Pydantic, Uvicorn |
+| Database | Postgres, SQLAlchemy (async), Alembic |
+| Queue, cache, limits | Valkey, through the Redis protocol; Taskiq for jobs |
+| Files | S3-compatible storage behind an `ObjectStore` port |
+| Sign-in | OpenID Connect (Keycloak on the local stack); PyJWT checks the tokens |
+| Telemetry | OpenTelemetry SDK, sent over OTLP |
+| Checks | Ruff (lint and format), pyright in strict mode, pytest with coverage. Each has its own settings file here, not a table in `pyproject.toml` |
+
+Left out so far, because nothing needs it yet: jobs, file storage (so `migrate` makes no bucket), sign-in, telemetry.
+
+## Structure
+
+- `apps/<service>/`: one process each (`api`, `worker`). An app holds routes, handlers and wiring, no business rules.
+- `libs/<name>/`: what several apps use: `core` (settings, errors, logs), `db`, `auth`, `jobs`, `storage`, `telemetry`. An app never imports another app.
+- Workspace members are listed by name in `pyproject.toml`, and once more in its `dev` group, so that one `uv sync` installs them all.
+  Add a member in the slice that first needs it.
+- `tests/unit/`, `tests/integration/`, `tests/contract/`, with shared set-up in `tests/helpers/`. `tests/guards/` holds rules like these to the code.
+- `[tool.uv]` has the `required-version`, which the checks ask for, and `exclude-newer = "3 days"`, against packages that were taken over yesterday. The fix of a hole goes past it with an
+  exception (`exclude-newer-package`) and a floor (`constraint-dependencies`); a comment names the advisory and the day both can go.
+
+## Code
+
+- No `Any`, stated or inferred. Close a gap in a third-party package with a small `Protocol` or a stub in `typings/`. An exception from a check names its rule and its reason.
+- Pydantic models at every boundary: requests, settings, queue messages, webhooks, stored files, answers of other services. No raw `dict` between modules.
+- Async from end to end. Work that blocks or burns CPU goes to a thread pool or a worker, never onto the event loop.
+- Times are stored and sent in UTC with their zone. Money is whole cents (the currency's smallest unit) or a `Decimal`, never a float.
+- **Settings** come from one typed `pydantic-settings` class for each app. Bad ones stop the process at start, before anything else is loaded, with one message that names every bad
+  variable and shows no value. Every variable is in `.env.example` and the README.
+
+## API
+
+- Design the contract first. Every route has an explicit `operation_id` (`<resource>_<action>`), a response model and its declared problems.
+- `python -m api.openapi` prints the OpenAPI document from the routes alone, without settings or a database. It is committed as `apps/api/openapi.json`, and the clients are generated from
+  it; none is edited by hand. The step `api-contract` refuses a stale one and, from version 1.0.0 on, a change that breaks a client: within a version only add.
+- Lists are paged with an opaque token. An update of a shared object carries the revision it was read at, and a stale one gets 409.
+- **Errors are problem+json** (RFC 9457) with a stable `type`, a machine `code`, words a person can act on, and the request's trace ID. Raise a domain error from the catalogue; one
+  handler turns it into the answer. Never a stack trace, never an answer built by hand.
+- **Every route states who may call it**: `public(reason)`, or signed in with its audience and roles. The app does not start with a route that says neither, because a forgotten
+  check is the most common hole. Check access to the object as well as to the route, and answer 404 for what the caller may not know exists.
+- A POST with a cost or a side effect takes an `Idempotency-Key`. Costly routes have a limit for each caller. Every request has a deadline and a maximum body size.
+- When the product stores files, their bytes do not pass through the API, because one large upload would tie up a worker. It checks who asks, the size and the quota, signs a short-lived URL, and records the finished upload after verifying it. A signed URL is never logged.
+
+## Database
+
+- Postgres is the system of record. A cache or a queue may be lost at any time without losing data.
+- **Migrations expand, then contract**: add, backfill, switch the reads, and remove in a later release, so that the old and the new version can run side by side during a deploy.
+  `tests/guards/migration_lint.py` refuses what would block or break the running one; its head has the rules and their reasons.
+- The slice with the first migration copies the two files in `research/delivery/templates/migrations/` to `libs/db/src/db/migrations/`; Alembic's own have no limits. One revision for each
+  slice. Upgrade → downgrade → upgrade runs in CI on the real Postgres version.
+- With several customers in one database, every table of theirs has the owner's ID, an index that starts with it, and row-level security; queries still filter by it.
+- The audit log only grows: its migration takes `update` and `delete` on it away from the role `app`, and a trigger refuses them to everybody else.
+- Keep transactions short, and never call another service inside one.
+- New personal data gets its row in [`docs/data-map.md`](../docs/data-map.md) with its retention and the way it is deleted.
+
+## Jobs
+
+- Postgres holds the job, the queue only carries it. The row and its outbox entry are written in one transaction, so a lost message delays a job and never loses it.
+- A handler can run twice without harm, renews its lease, reports its phase, and stops cleanly on SIGTERM. Only a failed dependency is retried, with backoff and a maximum.
+
+## Other services
+
+- **Ports and adapters.** A cloud or third-party service is reached through a narrow `Protocol`, with an adapter for its local stand-in and one for the real thing, chosen by settings
+  alone. No provider's SDK outside its adapter.
+- One HTTP client for each dependency, with timeouts, retries for idempotent calls only (backoff and jitter), and a breaker. Never a bare request.
+- Tokens of third parties are stored encrypted with a key from the deployment's secret store. Tokens and secrets never reach a log, a span or an error.
+
+## Observability
+
+- Spans carry the route's template, never the path. Metric labels come from an allow-list; an ID in a label multiplies the cost without telling anything.
+- Logs are JSON with `trace_id` and `span_id`. Fields come from an allow-list, which is also the redaction. An exception is logged as type and stack, never its message, which may
+  hold user data. Each new sensitive field gets a case in the redaction test.
+- `/livez` says that the process answers. `/readyz` fails only for what the service cannot answer without (the database) and while it stops. Without the cache it stays ready and says
+  `degraded`: a slower service is better than none.
+- Something a person must act on gets an alert as code, with a runbook in [`docs/runbooks/`](../docs/runbooks/README.md).
+- Privileged actions (roles, money, deletion, access to another person's data) write an audit event in the same transaction: IDs and closed words, never content.
+
+## Testing
+
+| What changed | Where |
+|---|---|
+| Logic without I/O | `tests/unit/` |
+| Code that talks to Postgres, Valkey or storage | `tests/integration/`, against the real thing in a container, never a mock |
+| The shape of an answer, a problem type, the OpenAPI document | `tests/contract/` |
+
+- A test for each role on every route, also for the one who must be refused.
+- The HTTP client that the tests share holds every error answer it meets to the contract: problem+json, a code from the catalogue, a status that the document declares for this route.
+- That something stays quick with more data is tested by counting queries and calls, not with a clock. Only a promise in milliseconds needs a timing suite.
+- The tests of an outside service run against its stand-in by default and against the real one through a test profile. Mark them `cloud`; go-live runs them again. Slow or large ones are marked `large`:
+  they run when a slice changes what they cover, and at the milestone.
+- Containers start once a run, with a memory limit; each parallel worker has its own database; an address in the environment wins (CI). A server under test asks for port 0 and prints what it
+  got, because a free port that was looked for earlier may be gone.
+- Coverage has the limit set in `delivery.config.json` (90% by default), over what the slice wrote in a slice and over everything at the milestone. Name tests after the behaviour and assert what the caller gets.
+
+## Commands
+
+Run them in `backend/`: `uv sync --frozen`, `uv run ruff check`, `uv run ruff format --check`, `uv run pyright`, `uv run pytest` (with `--cov` for the gate). Agents check a slice with `verify.mjs` (root `CLAUDE.md`).
+
+The server: `uv run api`. The migrations: `uv run migrate`. Both read `DATABASE_URL`, the first one also `VALKEY_URL`. The document: `node research/delivery/tools/openapi-check.mjs --document backend/apps/api/openapi.json --write -- uv --directory backend run --frozen python -m api.openapi` in the root, then `pnpm -C frontend gen:api`.
+
+The image and `compose.yaml` call the scripts `api` (port 8000) and `migrate` and ask `/livez` and `/readyz`. That list, with the names of the settings, is in `infra/docker/README.md`, "What the app has to bring".
+
+- Checks look at `backend/` alone. Whatever starts at the repository root leaves the worktrees' folder (`worktrees.root`) out: each folder there is a whole checkout of another slice.
+- A lane's Compose project has its own name, so two worktrees never share a database.
+- When two lanes each add a revision, the second to be merged gets the first as its parent and is tested again, up and down.

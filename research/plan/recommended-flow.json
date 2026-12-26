@@ -1,0 +1,20 @@
+{
+  "flow": [
+    {
+      "n": 1,
+      "title": "The list",
+      "area": "LST",
+      "what": "Add the first habit.",
+      "why": "It is what the product is for.",
+      "featureIds": [
+        "LST-01"
+      ]
+    }
+  ],
+  "first5Minutes": [
+    {
+      "time": "minute 1",
+      "what": "The first habit is there."
+    }
+  ]
+}

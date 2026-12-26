@@ -1,0 +1,36 @@
+{
+  "decisions": [
+    {
+      "id": "D01",
+      "title": "Where the list lives",
+      "question": "Where does the list live for now?",
+      "context": "The API can read a table, and nobody signs in yet.",
+      "simple": "The list stays in the browser until people can sign in. You would notice that it is gone after a reload.",
+      "options": [
+        {
+          "name": "In the browser",
+          "pros": "Works without an account.",
+          "cons": "Gone after a reload."
+        },
+        {
+          "name": "In the database",
+          "pros": "Shared.",
+          "cons": "Needs sign-in first."
+        }
+      ],
+      "recommendation": "In the browser.",
+      "why": "The set-up needs something small to test.",
+      "impact": [
+        "LST-01",
+        "S-001"
+      ],
+      "sources": [
+        "§3.4"
+      ],
+      "status": "default",
+      "ownerAnswer": null,
+      "date": null,
+      "needsOwner": false
+    }
+  ]
+}

@@ -1,0 +1,406 @@
+{
+  "generated": "2026-12-26T08:18:10.543Z",
+  "project": {
+    "name": "Tidepool",
+    "slug": "tidepool",
+    "tagline": "A shared habit tracker for small groups"
+  },
+  "releases": [
+    {
+      "id": "R1",
+      "title": "The trial",
+      "goal": "The set-up is proven with a small product."
+    }
+  ],
+  "areas": [
+    {
+      "id": "LST",
+      "name": "The list",
+      "order": 1,
+      "purpose": "Holds the habits of a group.",
+      "whoUsesIt": "Everybody in the group.",
+      "route": "/",
+      "regions": [
+        "The header",
+        "The list",
+        "The button"
+      ]
+    }
+  ],
+  "features": [
+    {
+      "id": "LST-01",
+      "title": "Add a habit",
+      "oneLiner": "Add a habit.",
+      "origin": "owner",
+      "priority": "must",
+      "release": "R1",
+      "dependsOn": [],
+      "observability": "Nothing yet: it stays in the browser.",
+      "security": "What people write is shown as text.",
+      "risks": [],
+      "openQuestions": [],
+      "researchRefs": [],
+      "gapRefs": [],
+      "what": "A button adds a habit to the list.",
+      "why": "Without one there is nothing to keep.",
+      "simple": "You press a button and your habit stands in the list.",
+      "example": "Mira opens the page, presses the button and sees \"Item 1\".",
+      "behaviour": [
+        "A new habit stands below the others."
+      ],
+      "states": [
+        "Empty: says that nothing is here yet and what to do."
+      ],
+      "acceptance": [
+        "Given an empty list, when somebody presses \"Add an item\", then the list has one entry.",
+        "Given an empty list, when the page opens, then it says that nothing is here yet."
+      ],
+      "visionRefs": [
+        "§1.1",
+        "§1.2",
+        "§2.1",
+        "§5.1"
+      ],
+      "area": "LST",
+      "sliceIds": [
+        "S-001"
+      ]
+    },
+    {
+      "id": "LST-02",
+      "title": "Find out whom to ask",
+      "oneLiner": "Find out whom to ask.",
+      "origin": "owner",
+      "priority": "must",
+      "release": "R1",
+      "dependsOn": [],
+      "observability": "Nothing yet: it stays in the browser.",
+      "security": "What people write is shown as text.",
+      "risks": [],
+      "openQuestions": [],
+      "researchRefs": [],
+      "gapRefs": [],
+      "what": "A page names the address of support.",
+      "why": "Somebody who is stuck needs one place to go.",
+      "simple": "A second page says where you can ask.",
+      "example": "Mira opens \"About\" and reads the address.",
+      "behaviour": [
+        "The address comes from the settings."
+      ],
+      "states": [
+        "Filled: there is no other one."
+      ],
+      "acceptance": [
+        "Given any page, when somebody opens \"About\", then the address of support is there."
+      ],
+      "visionRefs": [
+        "§5.2",
+        "§4.1"
+      ],
+      "area": "LST",
+      "sliceIds": [
+        "S-001"
+      ]
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D01",
+      "title": "Where the list lives",
+      "question": "Where does the list live for now?",
+      "context": "The API can read a table, and nobody signs in yet.",
+      "simple": "The list stays in the browser until people can sign in. You would notice that it is gone after a reload.",
+      "options": [
+        {
+          "name": "In the browser",
+          "pros": "Works without an account.",
+          "cons": "Gone after a reload."
+        },
+        {
+          "name": "In the database",
+          "pros": "Shared.",
+          "cons": "Needs sign-in first."
+        }
+      ],
+      "recommendation": "In the browser.",
+      "why": "The set-up needs something small to test.",
+      "impact": [
+        "LST-01",
+        "S-001"
+      ],
+      "sources": [
+        "§3.4"
+      ],
+      "status": "default",
+      "ownerAnswer": null,
+      "date": null,
+      "needsOwner": false
+    }
+  ],
+  "gaps": [],
+  "slices": [
+    {
+      "id": "S-001",
+      "title": "The skeleton and the list",
+      "milestone": "M0",
+      "featureIds": [
+        "LST-01",
+        "LST-02"
+      ],
+      "kind": "product",
+      "validationTier": "full",
+      "summary": "The app, the API and the local stack start, and the list can be used.",
+      "scope": {
+        "in": [
+          "The app with two pages.",
+          "The API with its health and one table."
+        ],
+        "out": [
+          "Sign-in."
+        ]
+      },
+      "dependsOn": [],
+      "acceptance": [
+        "Given a clean checkout, when the check runs, then it is green."
+      ],
+      "tests": {
+        "unit": [
+          "The settings."
+        ],
+        "component": [
+          "The list."
+        ],
+        "integration": [
+          "The migrations."
+        ],
+        "contract": [
+          "The document."
+        ],
+        "e2e": [
+          "Adds an item."
+        ],
+        "a11y": [
+          "Both pages."
+        ],
+        "visual": [
+          "The empty list."
+        ],
+        "other": []
+      },
+      "observability": [
+        "The health of the API."
+      ],
+      "security": [
+        "The headers of the pages."
+      ],
+      "uiTooling": "app",
+      "decisionRefs": [
+        "D01"
+      ],
+      "writeSet": [
+        "frontend/**",
+        "backend/**",
+        "README.md"
+      ],
+      "estimate": {
+        "linesWritten": 900,
+        "filesToRead": 2,
+        "contextTokens": 555000
+      },
+      "risks": [],
+      "sharedCode": true,
+      "status": "planned"
+    }
+  ],
+  "milestones": [
+    {
+      "id": "M0",
+      "title": "The first habit",
+      "release": "R1",
+      "goal": "Somebody can write down a habit and find out whom to ask.",
+      "sliceIds": [
+        "S-001"
+      ],
+      "e2eScenarios": [
+        {
+          "id": "M0-1",
+          "title": "Somebody writes down the first habit of the group",
+          "steps": [
+            "Open the app.",
+            "Press \"Add an item\"."
+          ],
+          "expected": [
+            "1: It says that nothing is here yet.",
+            "2: The list has one entry, and the words for the empty list are gone."
+          ]
+        },
+        {
+          "id": "M0-2",
+          "title": "Somebody finds out whom to ask, and comes back",
+          "steps": [
+            "Open the app.",
+            "Open \"About\".",
+            "Go back."
+          ],
+          "expected": [
+            "2: The address of support is there.",
+            "3: The list is there again."
+          ]
+        }
+      ],
+      "matrix": {
+        "browsers": [
+          "chromium",
+          "firefox",
+          "webkit"
+        ],
+        "os": [
+          "windows",
+          "linux",
+          "macos"
+        ],
+        "viewports": [
+          {
+            "name": "phone-small",
+            "width": 360,
+            "height": 740
+          },
+          {
+            "name": "phone-large",
+            "width": 430,
+            "height": 932
+          },
+          {
+            "name": "tablet",
+            "width": 820,
+            "height": 1180
+          },
+          {
+            "name": "tablet-landscape",
+            "width": 1180,
+            "height": 820
+          },
+          {
+            "name": "laptop",
+            "width": 1366,
+            "height": 768
+          },
+          {
+            "name": "desktop",
+            "width": 1920,
+            "height": 1080
+          },
+          {
+            "name": "desktop-wide",
+            "width": 2560,
+            "height": 1440
+          }
+        ],
+        "leftOut": [],
+        "policy": "Every scenario in every cell."
+      },
+      "releaseGate": [
+        "Every scenario is green on every system, in every browser and at every size (§2.2, §3.1).",
+        "The checks of CI are green (§3.5)."
+      ],
+      "status": "planned",
+      "goNoGo": null
+    }
+  ],
+  "examples": [
+    {
+      "id": "A",
+      "title": "A first evening",
+      "persona": {
+        "who": "Mira",
+        "goal": "To read every day with two friends",
+        "experience": "Uses a phone"
+      },
+      "steps": [
+        {
+          "n": 1,
+          "title": "Write it down",
+          "what": "Mira adds the habit.",
+          "featureIds": [
+            "LST-01"
+          ]
+        },
+        {
+          "n": 2,
+          "title": "Ask",
+          "what": "Mira looks up the address of support.",
+          "featureIds": [
+            "LST-02"
+          ]
+        }
+      ]
+    }
+  ],
+  "flow": [
+    {
+      "n": 1,
+      "title": "The list",
+      "area": "LST",
+      "what": "Add the first habit.",
+      "why": "It is what the product is for.",
+      "featureIds": [
+        "LST-01"
+      ]
+    }
+  ],
+  "first5Minutes": [
+    {
+      "time": "minute 1",
+      "what": "The first habit is there."
+    }
+  ],
+  "digest": {
+    "headline": {
+      "whiteSpace": "",
+      "positioning": "",
+      "simple": "",
+      "topChanges": []
+    },
+    "topics": [],
+    "competitors": []
+  },
+  "matrix": {
+    "asOf": null,
+    "method": "",
+    "levels": [
+      {
+        "id": "full",
+        "name": "Yes",
+        "meaning": "Shipped, and does what the definition asks"
+      },
+      {
+        "id": "partial",
+        "name": "Partly",
+        "meaning": "Does part of it, or only on some plans or platforms; the note says which part"
+      },
+      {
+        "id": "none",
+        "name": "No",
+        "meaning": "Looked for where it would be documented, and not there"
+      },
+      {
+        "id": "unknown",
+        "name": "Not known",
+        "meaning": "No reliable source found; never a guess"
+      }
+    ],
+    "groups": [],
+    "capabilities": [],
+    "competitors": [],
+    "ours": {}
+  },
+  "stats": {
+    "features": 2,
+    "slices": 1,
+    "milestones": 1,
+    "validatedSlices": 0,
+    "decisionsOpen": 0,
+    "gaps": 0
+  }
+}

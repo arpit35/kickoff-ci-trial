@@ -1,0 +1,73 @@
+{
+  "area": "LST",
+  "changeLog": [],
+  "features": [
+    {
+      "id": "LST-01",
+      "title": "Add a habit",
+      "oneLiner": "Add a habit.",
+      "origin": "owner",
+      "priority": "must",
+      "release": "R1",
+      "dependsOn": [],
+      "observability": "Nothing yet: it stays in the browser.",
+      "security": "What people write is shown as text.",
+      "risks": [],
+      "openQuestions": [],
+      "researchRefs": [],
+      "gapRefs": [],
+      "what": "A button adds a habit to the list.",
+      "why": "Without one there is nothing to keep.",
+      "simple": "You press a button and your habit stands in the list.",
+      "example": "Mira opens the page, presses the button and sees \"Item 1\".",
+      "behaviour": [
+        "A new habit stands below the others."
+      ],
+      "states": [
+        "Empty: says that nothing is here yet and what to do."
+      ],
+      "acceptance": [
+        "Given an empty list, when somebody presses \"Add an item\", then the list has one entry.",
+        "Given an empty list, when the page opens, then it says that nothing is here yet."
+      ],
+      "visionRefs": [
+        "§1.1",
+        "§1.2",
+        "§2.1",
+        "§5.1"
+      ]
+    },
+    {
+      "id": "LST-02",
+      "title": "Find out whom to ask",
+      "oneLiner": "Find out whom to ask.",
+      "origin": "owner",
+      "priority": "must",
+      "release": "R1",
+      "dependsOn": [],
+      "observability": "Nothing yet: it stays in the browser.",
+      "security": "What people write is shown as text.",
+      "risks": [],
+      "openQuestions": [],
+      "researchRefs": [],
+      "gapRefs": [],
+      "what": "A page names the address of support.",
+      "why": "Somebody who is stuck needs one place to go.",
+      "simple": "A second page says where you can ask.",
+      "example": "Mira opens \"About\" and reads the address.",
+      "behaviour": [
+        "The address comes from the settings."
+      ],
+      "states": [
+        "Filled: there is no other one."
+      ],
+      "acceptance": [
+        "Given any page, when somebody opens \"About\", then the address of support is there."
+      ],
+      "visionRefs": [
+        "§5.2",
+        "§4.1"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+[project]
+name = "api"
+version = "0.1.0"
+requires-python = ">=3.14,<3.15"
+dependencies = ["alembic", "db", "fastapi", "pydantic", "pydantic-settings", "sqlalchemy[asyncio]", "uvicorn"]
+
+[project.scripts]
+api = "api.main:main"
+migrate = "api.migrate:main"
+
+[tool.uv.sources]
+db = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"

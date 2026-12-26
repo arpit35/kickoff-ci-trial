@@ -1,0 +1,77 @@
+{
+  "slices": [
+    {
+      "id": "S-001",
+      "title": "The skeleton and the list",
+      "milestone": "M0",
+      "featureIds": [
+        "LST-01",
+        "LST-02"
+      ],
+      "kind": "product",
+      "validationTier": "full",
+      "summary": "The app, the API and the local stack start, and the list can be used.",
+      "scope": {
+        "in": [
+          "The app with two pages.",
+          "The API with its health and one table."
+        ],
+        "out": [
+          "Sign-in."
+        ]
+      },
+      "dependsOn": [],
+      "acceptance": [
+        "Given a clean checkout, when the check runs, then it is green."
+      ],
+      "tests": {
+        "unit": [
+          "The settings."
+        ],
+        "component": [
+          "The list."
+        ],
+        "integration": [
+          "The migrations."
+        ],
+        "contract": [
+          "The document."
+        ],
+        "e2e": [
+          "Adds an item."
+        ],
+        "a11y": [
+          "Both pages."
+        ],
+        "visual": [
+          "The empty list."
+        ],
+        "other": []
+      },
+      "observability": [
+        "The health of the API."
+      ],
+      "security": [
+        "The headers of the pages."
+      ],
+      "uiTooling": "app",
+      "decisionRefs": [
+        "D01"
+      ],
+      "writeSet": [
+        "frontend/**",
+        "backend/**",
+        "README.md"
+      ],
+      "estimate": {
+        "linesWritten": 900,
+        "filesToRead": 2,
+        "contextTokens": 555000
+      },
+      "risks": [],
+      "sharedCode": true,
+      "status": "planned"
+    }
+  ],
+  "featureSplits": []
+}

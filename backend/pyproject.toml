@@ -1,0 +1,20 @@
+[project]
+name = "tidepool-backend"
+version = "0.1.0"
+requires-python = ">=3.14,<3.15"
+dependencies = []
+
+[dependency-groups]
+dev = ["api", "db", "httpx", "packaging", "pyright", "pytest", "pytest-cov", "ruff"]
+
+[tool.uv]
+required-version = "==0.13.1"
+package = false
+exclude-newer = "3 days"
+
+[tool.uv.workspace]
+members = ["apps/api", "libs/db"]
+
+[tool.uv.sources]
+api = { workspace = true }
+db = { workspace = true }

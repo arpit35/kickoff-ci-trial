@@ -1,0 +1,25 @@
+{
+  "projectName": "Tidepool",
+  "projectSlug": "tidepool",
+  "tagline": "A shared habit tracker for small groups",
+  "defaultBranch": "main",
+  "maxAgents": 3,
+  "modules": [
+    "backend-python",
+    "docker",
+    "frontend-react",
+    "github",
+    "observability"
+  ],
+  "parts": [
+    "screens",
+    "server",
+    "remote"
+  ],
+  "form": "whole",
+  "nodeVersion": "26",
+  "pythonVersion": "3.14",
+  "githubOwner": "tidepool-app",
+  "leftOut": [],
+  "date": "2026-12-26"
+}
