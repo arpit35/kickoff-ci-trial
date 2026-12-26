@@ -8,7 +8,7 @@ on:
       only:
         description: The trials, as a JSON list of the scripts in .github/trial
         type: string
-        default: '["files", "database", "sign-in", "smoke", "web", "stack-command", "live", "release", "cut-off", "registry", "everything-back", "runbooks", "quiet", "alarm-api", "alarm-postgres", "alarm-alloy", "alarm-full", "alarm-sign-in", "alarm-answers"]'
+        default: '["files", "database", "sign-in", "smoke", "web", "stack-command", "live", "release", "cut-off", "registry", "server", "everything-back", "runbooks", "quiet", "alarm-api", "alarm-postgres", "alarm-alloy", "alarm-full", "alarm-sign-in", "alarm-answers"]'
 
 permissions: {}
 
@@ -44,7 +44,7 @@ jobs:
         with:
           version: ${{ env.COMPOSE_VERSION }}
       - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
-        if: contains(fromJSON('["live", "registry"]'), matrix.trial)
+        if: contains(fromJSON('["live", "registry", "server"]'), matrix.trial)
         with:
           cosign-release: ${{ env.COSIGN_VERSION }}
       - name: Try it
