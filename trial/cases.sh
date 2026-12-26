@@ -2,6 +2,7 @@
 # The three cases of each side, on GitHub's runner only: it commits there and throws everything away.
 set -uo pipefail
 cd "$GITHUB_WORKSPACE"
+OUT="$RUNNER_TEMP/out.txt"; STAMP="$RUNNER_TEMP/stamp"
 git config user.name trial; git config user.email trial@example.com
 S=research/delivery/steps
 node trial/wire.mjs $S $S || exit 1
@@ -15,15 +16,15 @@ bad=0
 # try <name> <expected exit: 0 or 1> <words the logs must hold> <steps> [mode]
 try() {
   echo "::group::$1"
-  node research/delivery/tools/verify.mjs --slice S-001 "${5:---check}" --base "$BASE" --steps "$4" > out.txt 2>&1; code=$?
-  tail -n 6 out.txt | cut -c1-900
-  logs=$(find research/delivery/logs/S-001 -name '*.log' -newer trial/stamp | sort)
+  node research/delivery/tools/verify.mjs --slice S-001 "${5:---check}" --base "$BASE" --steps "$4" > "$OUT" 2>&1; code=$?
+  tail -n 6 "$OUT" | cut -c1-900
+  logs=$(find research/delivery/logs/S-001 -name '*.log' -newer "$STAMP" | sort)
   grep -hE 'coverage|has no test|^note|^error|names files|wrote no' $logs | sort -u | cut -c1-300 | head -40
   echo "::endgroup::"
-  said=no; grep -hqE "$3" $logs out.txt && said=yes
+  said=no; grep -hqE "$3" $logs "$OUT" && said=yes
   if [ "$code" = "$2" ] && [ $said = yes ]; then echo "ok    $1 (exit $code)"; else echo "WRONG $1: exit $code, wanted $2; said /$3/: $said"; bad=1; fi
 }
-clean() { git checkout -q -- . ; git clean -fdq frontend/src frontend/tests backend/apps backend/tests; rm -rf research/delivery/logs/S-001; sleep 1; touch trial/stamp; sleep 1; }
+clean() { git checkout -q -- . ; git clean -fdq frontend/src frontend/tests backend/apps backend/tests; rm -rf research/delivery/logs/S-001; sleep 1; touch "$STAMP"; sleep 1; }
 
 F=frontend-tests
 clean
@@ -41,8 +42,8 @@ clean
 (cd frontend && sed -i "s#'src/main.tsx'#'src/gone.tsx'#" vitest.config.ts)
 try 'web 4: everything runs when the settings of the tests change' 1 'threshold' $F
 clean
-(cd frontend && node ../research/delivery/tools/changed-coverage.mjs --base "$BASE" --lcov ../nowhere/lcov.info --limit 90 -- pnpm exec vitest run tests/unit/runtime-config.test.ts --coverage --coverage.reporter=lcovonly > ../out.txt 2>&1); code=$?
-tail -n 2 out.txt | cut -c1-300; [ $code = 2 ] && echo 'ok    web 5: a report in another place' || { echo "WRONG web 5: exit $code"; bad=1; }
+(cd frontend && node ../research/delivery/tools/changed-coverage.mjs --base "$BASE" --lcov ../nowhere/lcov.info --limit 90 -- pnpm exec vitest run tests/unit/runtime-config.test.ts --coverage --coverage.reporter=lcovonly > "$OUT" 2>&1); code=$?
+tail -n 2 "$OUT" | cut -c1-300; [ $code = 2 ] && echo 'ok    web 5: a report in another place' || { echo "WRONG web 5: exit $code"; bad=1; }
 
 B=backend-tests,backend-coverage
 clean

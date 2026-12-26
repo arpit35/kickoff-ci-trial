@@ -29,7 +29,8 @@ function problemOf(source: string): string | null {
   return hasIt ? null : 'does not take `test` from helpers/test'
 }
 
-const specs = globSync('**/*.spec.ts', { cwd: e2e })
+// The pictures of a spec lie in a folder with the name of its file.
+const specs = globSync('**/*.spec.ts', { cwd: e2e, exclude: ['__screenshots__/**'] })
 
 it('there are browser tests to look at', () => {
   expect(specs).not.toEqual([])
