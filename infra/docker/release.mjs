@@ -37,6 +37,7 @@ node infra/docker/release.mjs rehearse                 back and forward again, w
   --url <address>       the product's address, to watch it from outside as well
   --compose <file>      the Compose file of the host
   --no-way-back         release: the migration takes away what the version before needs, so nothing goes back to it
+  --again               release: also what serves already, so that it starts with a secret or a setting that changed
   --control <image>     check: an image that we never signed (name@sha256:...), which has to be refused
   --local --image <name>=sha256:<id>    release: an image built on this machine, to rehearse on the local stack
 
@@ -46,14 +47,7 @@ before serves again, 4 when that failed too: a person is needed now.
 
 export const EXIT = { done: 0, refused: 1, usage: 2, back: 3, stuck: 4 }
 /** Each of them can stand under images.release in docker.ci.json. */
-const DEFAULTS = {
-  compose: 'compose.yaml',
-  branch: 'main',
-  url: null,
-  readySeconds: 180,
-  watchSeconds: 120,
-  backSeconds: 300,
-}
+const DEFAULTS = { compose: 'compose.yaml', branch: 'main', url: null, readySeconds: 180, watchSeconds: 120, backSeconds: 300 }
 const LOCAL_STACK = 'compose.yaml'
 const LOOK_EVERY = 10_000
 
@@ -84,12 +78,8 @@ export function resolveImages({ commit, images, base, digestOf, git }) {
       problems.push(`${name}: no image was published for this commit or the ${commits.length - 1} before it`)
       continue
     }
-    const changed =
-      at === commits[0] ? [] : linesOf(git(['diff', '--name-only', at, commit, '--', ...files.flatMap(pathspecs)]))
-    if (changed.length)
-      problems.push(
-        `${name}: ${changed[0]} changed after its newest image (${at.slice(0, 7)}). Has CI finished for this commit, and was it green?`,
-      )
+    const changed = at === commits[0] ? [] : linesOf(git(['diff', '--name-only', at, commit, '--', ...files.flatMap(pathspecs)]))
+    if (changed.length) problems.push(`${name}: ${changed[0]} changed after its newest image (${at.slice(0, 7)}). Has CI finished for this commit, and was it green?`)
     else refs[name] = `${base}-${name}@${digest}`
   }
   return { refs, problems }
@@ -121,21 +111,16 @@ export function signatureProblem(ref, { identity, issuer, key }, run) {
   }
   if (!signatures.length) return 'cosign named no signature'
   const digest = ref.split('@')[1]
-  if (signatures.some((one) => one?.critical?.image?.['docker-manifest-digest'] !== digest))
-    return 'a signature is for another digest'
-  if (!key && signatures.some(({ optional }) => optional?.Subject && optional.Subject !== identity))
-    return 'somebody else signed it'
+  if (signatures.some((one) => one?.critical?.image?.['docker-manifest-digest'] !== digest)) return 'a signature is for another digest'
+  if (!key && signatures.some(({ optional }) => optional?.Subject && optional.Subject !== identity)) return 'somebody else signed it'
   return null
 }
 
 // ---- What was there before
 
 /** The labels of the newest release among the services, or null when release.mjs put none of them here. */
-const newestOf = (serving) =>
-  Object.values(serving)
-    .map(({ labels }) => labels)
-    .filter((labels) => labels['release.at'])
-    .sort((a, b) => (a['release.at'] < b['release.at'] ? 1 : -1))[0] ?? null
+const newestOf = (serving) => Object.values(serving).map(({ labels }) => labels).filter((labels) => labels['release.at'])
+  .sort((a, b) => (a['release.at'] < b['release.at'] ? 1 : -1))[0] ?? null
 
 /**
  * What the newest release replaced: `{ next }` for a way back, or `{ why }` there is none. Only the services it touched
@@ -145,9 +130,7 @@ export function wayBack(serving, at) {
   const newest = newestOf(serving)
   if (!newest) return { why: 'no release was made here with this script, so it does not know what was there before' }
   if (newest['release.floor'] && newest['release.floor'] === newest['release.commit']) {
-    return {
-      why: 'the newest release took something out of the database that the version before needs. Mend it with a new release',
-    }
+    return { why: 'the newest release took something out of the database that the version before needs. Mend it with a new release' }
   }
   const next = {}
   for (const [service, { labels }] of Object.entries(serving)) {
@@ -160,10 +143,7 @@ export function wayBack(serving, at) {
 }
 
 const labelsOf = ({ at, commit, previous = '', floor = '' }) => ({
-  'release.at': at,
-  'release.commit': commit,
-  'release.previous': previous,
-  'release.floor': floor,
+  'release.at': at, 'release.commit': commit, 'release.previous': previous, 'release.floor': floor,
 })
 
 // ---- The order, the same for every host
@@ -189,19 +169,7 @@ async function goBack(step, { limits, log, now, sleep }) {
 }
 
 /** Steps 2 to 6. `outside()` resolves with what is wrong from outside: `[{ name, what }]`. */
-export async function change({
-  host,
-  next,
-  migration = null,
-  noWayBack = false,
-  limits,
-  watchMs,
-  outside = async () => [],
-  stopped = () => null,
-  log,
-  now = Date.now,
-  sleep,
-}) {
+export async function change({ host, next, migration = null, noWayBack = false, limits, watchMs, outside = async () => [], stopped = () => null, log, now = Date.now, sleep }) {
   // What was wrong before this release began is not its fault, and going back would not mend it.
   const known = new Set((await outside()).map(({ name }) => name))
   if (migration) {
@@ -217,14 +185,11 @@ export async function change({
   let { failed } = step
   if (!failed) log(`ready, and serving. Watching for ${watchMs / 1000} s`)
   const until = now() + watchMs
-  for (let missed = 0; !failed;) {
+  for (let missed = 0; !failed; ) {
     const wrong = (await outside()).filter(({ name }) => !known.has(name))
     missed = wrong.length ? missed + 1 : 0
     // One lost answer is the network, two in a row are the release.
-    failed =
-      stopped() ??
-      step.look() ??
-      (missed > 1 ? `from outside: ${wrong.map(({ name, what }) => `${name}: ${what}`).join('; ')}` : null)
+    failed = stopped() ?? step.look() ?? (missed > 1 ? `from outside: ${wrong.map(({ name, what }) => `${name}: ${what}`).join('; ')}` : null)
     if (failed || (!missed && now() >= until)) break
     await sleep(LOOK_EVERY)
   }
@@ -235,9 +200,7 @@ export async function change({
   }
   log(`it failed: ${failed}`)
   if (migration && noWayBack) {
-    log(
-      'the version before does not fit the database any more, so it does not go back. A person is needed now: docs/runbooks/release.md, "Stuck"',
-    )
+    log('the version before does not fit the database any more, so it does not go back. A person is needed now: docs/runbooks/release.md, "Stuck"')
     return EXIT.stuck
   }
   return goBack(step, { limits, log, now, sleep })
@@ -261,11 +224,7 @@ export async function rehearse({ host, previous, current, limits, stopped, log, 
     return EXIT.stuck
   }
   again.keep()
-  log(
-    took <= limits.back
-      ? 'rehearsed: the host is as it was'
-      : 'the way back works, but it took too long. The host is as it was',
-  )
+  log(took <= limits.back ? 'rehearsed: the host is as it was' : 'the way back works, but it took too long. The host is as it was')
   return took <= limits.back ? EXIT.done : EXIT.back
 }
 
@@ -273,7 +232,7 @@ export async function rehearse({ host, previous, current, limits, stopped, log, 
 
 const COMMANDS = {
   check: ['to', 'control', 'compose'],
-  release: ['to', 'url', 'compose', 'no-way-back', 'local', 'image'],
+  release: ['to', 'url', 'compose', 'no-way-back', 'again', 'local', 'image'],
   rollback: ['to', 'url', 'compose'],
   rehearse: ['compose'],
 }
@@ -285,9 +244,8 @@ export function readArgs(argv) {
   while (rest.length) {
     const flag = rest.shift()
     const name = flag.replace(/^--/, '')
-    if (!flag.startsWith('--') || !COMMANDS[command].includes(name))
-      throw wrongUse(`${command} does not know ${flag}; see --help`)
-    if (['local', 'no-way-back'].includes(name)) {
+    if (!flag.startsWith('--') || !COMMANDS[command].includes(name)) throw wrongUse(`${command} does not know ${flag}; see --help`)
+    if (['local', 'no-way-back', 'again'].includes(name)) {
       options[name] = true
       continue
     }
@@ -296,16 +254,13 @@ export function readArgs(argv) {
     if (name !== 'image') options[name] = value
     else {
       const [image, id] = value.split('=')
-      if (!isFixed(id) || isPublished(id))
-        throw wrongUse('--image wants <name>=sha256:<id>, from docker image inspect --format {{.Id}} <image>')
+      if (!isFixed(id) || isPublished(id)) throw wrongUse('--image wants <name>=sha256:<id>, from docker image inspect --format {{.Id}} <image>')
       options.images[image] = id
     }
   }
   const byImage = Object.keys(options.images).length > 0
-  if (Boolean(options.local) !== byImage || (options.local && (options.to || options['no-way-back'])))
-    throw wrongUse('--local and --image go together, without --to and --no-way-back')
-  if (['check', 'release'].includes(command) && !options.to && !options.local)
-    throw wrongUse(`${command} needs --to <commit>`)
+  if (Boolean(options.local) !== byImage || (options.local && (options.to || options['no-way-back']))) throw wrongUse('--local and --image go together, without --to and --no-way-back')
+  if (['check', 'release'].includes(command) && !options.to && !options.local) throw wrongUse(`${command} needs --to <commit>`)
   return options
 }
 
@@ -316,43 +271,28 @@ function settingsAt(root, { run, env }) {
   if (!list.length) throw wrongUse(`${SETTINGS} names no image whose code is here`)
   const own = { ...DEFAULTS, ...images.release }
   const remote = run('git', ['remote', 'get-url', 'origin'], { cwd: root }).out.trim()
-  const repository =
-    own.repository ?? env.GITHUB_REPOSITORY ?? /[:/]([^:/]+\/[^/]+?)(?:\.git)?$/.exec(remote)?.[1] ?? null
+  const repository = own.repository ?? env.GITHUB_REPOSITORY ?? /[:/]([^:/]+\/[^/]+?)(?:\.git)?$/.exec(remote)?.[1] ?? null
   const workflow = {
     identity: `https://github.com/${repository}/.github/workflows/images.yml@refs/heads/${own.branch}`,
     issuer: 'https://token.actions.githubusercontent.com',
   }
   return {
-    ...own,
-    signer: own.signer ?? workflow,
-    base: repository && `${images.registry}/${repository.toLowerCase()}`,
-    images: list.map((image) => ({
-      ...image,
-      services: image.services ?? [image.name],
-      files: [...image.changes, image.dockerfile, ...(images.changes ?? [])],
-    })),
+    ...own, signer: own.signer ?? workflow, base: repository && `${images.registry}/${repository.toLowerCase()}`,
+    images: list.map((image) => ({ ...image, services: image.services ?? [image.name], files: [...image.changes, image.dockerfile, ...(images.changes ?? [])] })),
   }
 }
 
 /** The new version of each image, checked: `{ commit, refs }`. */
 function chosen(options, settings, { run, git, log }) {
   if (options.local) {
-    if ((options.compose ?? settings.compose) !== LOCAL_STACK)
-      throw wrongUse(`--local is for the local stack (${LOCAL_STACK}): an image that nobody signed goes nowhere else`)
+    if ((options.compose ?? settings.compose) !== LOCAL_STACK) throw wrongUse(`--local is for the local stack (${LOCAL_STACK}): an image that nobody signed goes nowhere else`)
     const unknown = Object.keys(options.images).filter((name) => !settings.images.some((image) => image.name === name))
     if (unknown.length) throw wrongUse(`${SETTINGS} knows no image ${unknown.join(', ')}`)
     return { commit: 'local', refs: options.images }
   }
-  if (!settings.base)
-    throw wrongUse(`nobody says where the images are: set images.release.repository in ${SETTINGS} to "owner/name"`)
+  if (!settings.base) throw wrongUse(`nobody says where the images are: set images.release.repository in ${SETTINGS} to "owner/name"`)
   const commit = git(['rev-parse', '--verify', `${options.to}^{commit}`]).trim()
-  const { refs, problems } = resolveImages({
-    commit,
-    images: settings.images,
-    base: settings.base,
-    digestOf: digestIn(run),
-    git,
-  })
+  const { refs, problems } = resolveImages({ commit, images: settings.images, base: settings.base, digestOf: digestIn(run), git })
   for (const [name, ref] of Object.entries(refs)) {
     const problem = signatureProblem(ref, settings.signer, run)
     if (problem) problems.push(`${name}: ${ref} is refused: ${problem}`)
@@ -360,10 +300,7 @@ function chosen(options, settings, { run, git, log }) {
   }
   if (options.control) {
     const problem = signatureProblem(options.control, settings.signer, run)
-    if (!/no signatures? found|no matching signatures/i.test(problem ?? ''))
-      problems.push(
-        `the check of signatures proves nothing: it said "${problem ?? 'signed by us'}" about ${options.control}, which we never signed`,
-      )
+    if (!/no signatures? found|no matching signatures/i.test(problem ?? '')) problems.push(`the check of signatures proves nothing: it said "${problem ?? 'signed by us'}" about ${options.control}, which we never signed`)
     else log(`${options.control}: refused, as it has to be`)
   }
   if (problems.length) throw new Refusal(problems.join('\n'))
@@ -381,8 +318,7 @@ async function start(options, { root, run, env, log, now, sleep, stopped, tools 
   const host = composeHost({ root, file, run, log, now, sleep })
   const services = settings.images.flatMap((image) => image.services)
   const strangers = services.filter((service) => !host.model.services[service])
-  if (strangers.length)
-    throw wrongUse(`${file} has no service ${strangers.join(', ')}: name the services of each image in ${SETTINGS}`)
+  if (strangers.length) throw wrongUse(`${file} has no service ${strangers.join(', ')}: name the services of each image in ${SETTINGS}`)
   const serving = host.serving(services)
   const at = new Date(now()).toISOString()
   const limits = { ready: settings.readySeconds * 1000, back: settings.backSeconds * 1000 }
@@ -394,27 +330,15 @@ async function start(options, { root, run, env, log, now, sleep, stopped, tools 
     const { next, why } = wayBack(serving, at)
     if (why) throw new Refusal(`there is no way back: ${why}`)
     for (const [service, { ref }] of Object.entries(next)) log(`${service}: back to ${ref}`)
-    if (options.command === 'rollback')
-      return change({ host, next, limits, watchMs: settings.watchSeconds * 1000, outside, stopped, log, now, sleep })
-    return rehearse({
-      host,
-      previous: next,
-      current: Object.fromEntries(Object.keys(next).map((name) => [name, serving[name]])),
-      limits,
-      stopped,
-      log,
-      now,
-      sleep,
-    })
+    if (options.command === 'rollback') return change({ host, next, limits, watchMs: settings.watchSeconds * 1000, outside, stopped, log, now, sleep })
+    return rehearse({ host, previous: next, current: Object.fromEntries(Object.keys(next).map((name) => [name, serving[name]])), limits, stopped, log, now, sleep })
   }
 
   const { commit, refs } = chosen(options, settings, { run, git, log })
   const isBack = options.command === 'rollback'
   // With `release` too: an old commit released again is a way back by another name.
   if (floor && !options.local && !run('git', ['merge-base', '--is-ancestor', floor, commit], { cwd: root }).ok) {
-    throw new Refusal(
-      `there is no way back to ${commit.slice(0, 7)}: ${floor.slice(0, 7)} took something out of the database that it needs`,
-    )
+    throw new Refusal(`there is no way back to ${commit.slice(0, 7)}: ${floor.slice(0, 7)} took something out of the database that it needs`)
   }
   const next = {}
   for (const { name, services: its } of settings.images.filter((image) => refs[image.name])) {
@@ -423,44 +347,25 @@ async function start(options, { root, run, env, log, now, sleep, stopped, tools 
       const same = was?.ref === refs[name]
       // Cut off in the middle: the old version still serves beside this one, so this one is put here once more, alone.
       const half = same && was.mixed
-      log(
-        `${service}: ${half ? 'an older version serves beside this one, and goes' : same ? 'stays as it is' : `${was?.ref ?? 'nothing'} becomes ${refs[name]}`}`,
-      )
-      if (same && !half) continue
-      const replaced = half
-        ? was.labels['release.previous']
-        : was && `${was.labels['release.commit'] || '-'} ${was.ref}`
+      const again = same && (half || options.again)
+      log(`${service}: ${half ? 'an older version serves beside this one, and goes' : again ? 'starts again as it is, with the settings of now' : same ? 'stays as it is' : `${was?.ref ?? 'nothing'} becomes ${refs[name]}`}`)
+      if (same && !again) continue
+      const replaced = again ? was.labels['release.previous'] : was && `${was.labels['release.commit'] || '-'} ${was.ref}`
       const previous = isBack ? '' : (replaced ?? '')
-      next[service] = {
-        ref: refs[name],
-        labels: labelsOf({ at, commit, previous, floor: options['no-way-back'] ? commit : floor }),
-      }
+      next[service] = { ref: refs[name], labels: labelsOf({ at, commit, previous, floor: options['no-way-back'] ? commit : floor }) }
     }
   }
   if (!Object.keys(next).length || options.command === 'check') {
-    log(options.command === 'check' ? 'checked: this could be released' : 'nothing to do: this version serves already')
+    log(options.command === 'check' ? 'checked: this could be released' : 'nothing to do: this version serves already. With --again it starts anew, for a secret or a setting that changed')
     return EXIT.done
   }
   for (const ref of new Set(Object.values(next).map((each) => each.ref))) {
-    const { ok, err } = isPublished(ref)
-      ? run('docker', ['pull', '--quiet', ref])
-      : run('docker', ['image', 'inspect', ref])
+    const { ok, err } = isPublished(ref) ? run('docker', ['pull', '--quiet', ref]) : run('docker', ['image', 'inspect', ref])
     if (!ok) throw new Refusal(`${ref} cannot be had on this machine: ${lastLine(err)}`)
   }
-  const migrator = isBack
-    ? null
-    : settings.images.find((image) => image.migrate && image.services.some((service) => next[service]))
+  const migrator = isBack ? null : settings.images.find((image) => image.migrate && image.services.some((service) => next[service]))
   return change({
-    host,
-    next,
-    limits,
-    outside,
-    stopped,
-    log,
-    now,
-    sleep,
-    watchMs: settings.watchSeconds * 1000,
-    noWayBack: options['no-way-back'],
+    host, next, limits, outside, stopped, log, now, sleep, watchMs: settings.watchSeconds * 1000, noWayBack: options['no-way-back'],
     migration: migrator ? { service: migrator.migrate, ref: refs[migrator.name] } : null,
   })
 }
@@ -468,14 +373,9 @@ async function start(options, { root, run, env, log, now, sleep, stopped, tools 
 /** `run`, `tools` (for check-live.mjs) and the clock are handed in by the tests. */
 export async function main(argv, given = {}) {
   const context = {
-    root: ROOT,
-    run: runProgram,
-    env: process.env,
-    now: Date.now,
-    stopped: () => null,
+    root: ROOT, run: runProgram, env: process.env, now: Date.now, stopped: () => null,
     sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
-    log: (line) => console.log(`${new Date().toISOString()} ${line}`),
-    ...given,
+    log: (line) => console.log(`${new Date().toISOString()} ${line}`), ...given,
   }
   try {
     return await start(readArgs(argv), context)
@@ -483,14 +383,10 @@ export async function main(argv, given = {}) {
     if (!(error instanceof Refusal)) {
       // It can have stopped anywhere, and 1 would say that nothing has changed.
       console.error(error)
-      console.error(
-        'release: this script itself broke off, and nobody knows how far it came: docs/runbooks/release.md, "Stuck"',
-      )
+      console.error('release: this script itself broke off, and nobody knows how far it came: docs/runbooks/release.md, "Stuck"')
       return EXIT.stuck
     }
-    console.error(
-      `release: ${error.message}${error.code === EXIT.refused ? '\nrelease: refused; nothing has changed' : ''}`,
-    )
+    console.error(`release: ${error.message}${error.code === EXIT.refused ? '\nrelease: refused; nothing has changed' : ''}`)
     return error.code
   }
 }

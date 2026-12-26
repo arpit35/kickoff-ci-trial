@@ -83,13 +83,14 @@ export function composeHost({ root, file, run, log, now, sleep }) {
     containers(services)
       .filter(isRunning)
       .sort((a, b) => releasedAt(a).localeCompare(releasedAt(b)))
-  /** The newest of each service: `{ service: { ref, labels, mixed } }`. */
+  /** The newest of each service: `{ service: { ref, labels, mixed } }`. The same image from another release is mixed too. */
   const newest = (found) =>
     Object.fromEntries(
-      found.map(({ service, ref, labels }) => [
-        service,
-        { ref, labels, mixed: found.some((one) => one.service === service && one.ref !== ref) },
-      ]),
+      found.map((last) => {
+        const isOther = (one) => one.ref !== last.ref || releasedAt(one) !== releasedAt(last)
+        const mixed = found.some((one) => one.service === last.service && isOther(one))
+        return [last.service, { ref: last.ref, labels: last.labels, mixed }]
+      }),
     )
   const serving = (services) => newest(running(services))
 
