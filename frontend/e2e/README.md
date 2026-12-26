@@ -61,6 +61,8 @@ Each cost somebody a day. A test that fails only sometimes usually has one of th
 - **Windows, Chromium: `ERR_NO_BUFFER_SPACE` or `ERR_ADDRESS_IN_USE`.** The machine has no local ports left, after thousands of short connections. Try the connection again, not the test, and use fewer workers.
 - **WebKit for Windows is not Safari.** Codecs, storage and touch differ. Ask the engine what it can (`'x' in window`), never its name. Safari itself needs a Mac.
 - **WebKit on a Mac** steps over buttons and links with Tab. `tabKey(page)` in `helpers/run.ts` gives the right key.
+- **Windows, Firefox: nothing moves for seconds**, soon after the browser has started: it writes a cache, and everything waits. `FIREFOX` in `playwright.config.ts` stops that. A script that starts
+  Firefox itself needs the same setting.
 - **Firefox** needs several times the processor, so it has one worker. With touch it does not always finish a change of the size of an open page: set the size before the page opens.
 - **The first page of a run is slow**, because the browser is still starting. Never measure time on it.
 - **The clipboard belongs to the machine**, not to the test. Two tests that copy at the same time read each other's text: use the page's own `copy` and `paste` events.

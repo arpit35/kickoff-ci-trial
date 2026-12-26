@@ -9,6 +9,7 @@
 //
 // Expects the package @playwright/test, "type": "module" and the script "test:e2e": "playwright test" in package.json.
 import { availableParallelism } from 'node:os'
+import { join } from 'node:path'
 
 import { defineConfig, devices, type Project } from '@playwright/test'
 
@@ -28,6 +29,17 @@ const DEVICES = {
     phone: devices['Desktop Firefox'],
   },
   webkit: { desktop: devices['Desktop Safari'], tablet: devices['iPad Pro 11'], phone: devices['iPhone 17'] },
+}
+
+/**
+ * Firefox 157 writes a cache for its next start to the disk, two seconds after each start and at the lowest priority, and
+ * its main thread waits for that. On Windows nothing in the browser moves for one to six seconds then, in the middle of a
+ * test. Each run has a new profile, so nobody ever reads that cache. In a folder that is not there the writing ends at once.
+ */
+const FIREFOX = {
+  launchOptions: {
+    env: { ...process.env, MOZ_STARTUP_CACHE: join(import.meta.dirname, 'no-such-folder', 'startupCache') },
+  },
 }
 
 const kindOf = ({ width, height, touch }: Size) =>
@@ -58,6 +70,7 @@ const project = ({ name, browser, size }: Cell): Project => ({
   ...filesAt(size),
   use: {
     ...DEVICES[browser][kindOf(size)],
+    ...(browser === 'firefox' ? FIREFOX : {}),
     viewport: { width: size.width, height: size.height },
     hasTouch: size.touch,
     // One dot for one pixel, or the same page has pictures of another size on another screen.

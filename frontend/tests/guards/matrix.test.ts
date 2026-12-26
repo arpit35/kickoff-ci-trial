@@ -1,11 +1,12 @@
 // The browser tests run at the sizes and in the browsers of the plan, and the checks call the projects by names that
 // exist: a project that nobody has would be a check that runs nothing.
-import { globSync, readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { existsSync, globSync, readFileSync } from 'node:fs'
+import { dirname, isAbsolute, resolve } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
 import { BROWSERS, EVERYDAY, matrixFrom, projectsOf, type Size, SIZES, testsAt } from '../../e2e/helpers/matrix'
+import settings from '../../playwright.config'
 
 const delivery = resolve(import.meta.dirname, '../../../research/delivery')
 const names: string[] = projectsOf({ browsers: BROWSERS, sizes: SIZES }).map(({ name }) => name)
@@ -25,6 +26,23 @@ describe("the project's own matrix", () => {
     })
     expect(used.filter((name) => !name.includes('*') && !names.includes(name))).toEqual([])
   })
+})
+
+// Without it Firefox stands still for seconds on Windows, soon after each start, and any test can run out of time.
+it('starts every Firefox so that it cannot write its startup cache, and changes nothing else for it', () => {
+  const all = settings.projects ?? []
+  expect(all.map(({ name }) => name)).toEqual(names)
+  for (const { name, use } of all) {
+    const env = use?.launchOptions?.env
+    if (!name?.startsWith('firefox-')) {
+      expect(env, name).toBeUndefined()
+      continue
+    }
+    const { MOZ_STARTUP_CACHE: file = '', ...rest } = env ?? {}
+    expect(isAbsolute(file), name).toBe(true)
+    expect(existsSync(dirname(file)), name).toBe(false)
+    expect(rest).toEqual({ ...process.env })
+  }
 })
 
 describe('the tests at a size', () => {
