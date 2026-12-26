@@ -18,6 +18,9 @@ real() { docker run --rm --name try-web --read-only --tmpfs /tmp --cap-drop ALL 
 expect 1 "it refuses a bad value too" "check-settings: WEB_CSP_CONNECT_SRC" real -e "WEB_CSP_CONNECT_SRC='self'; script-src *" try-web
 real -d -p 127.0.0.1:8080:8080 -e WEB_SIGN_IN_URL=https://id.example.com/realms/app -e "WEB_CSP_CONNECT_SRC='self' https://id.example.com" try-web > /dev/null; sleep 3
 expect 0 "and serves its settings" '"https://id.example.com/realms/app"' curl -fsS http://127.0.0.1:8080/config/runtime.json
-expect 0 "check-live finds the page well, but for the certificate" "page" node infra/docker/check-live.mjs --url http://127.0.0.1:8080
+expect 1 "check-live finds the settings of another place, and a sign-in that is not there" "BAD  sign-in" node infra/docker/check-live.mjs --url http://127.0.0.1:8080
+docker rm --force try-web > /dev/null
+real -d -p 127.0.0.1:8080:8080 -e WEB_ENVIRONMENT=local -e WEB_HSTS= try-web > /dev/null; sleep 3
+expect 0 "with those of this place all is well" "ok   headers" node infra/docker/check-live.mjs --url http://127.0.0.1:8080 --skip api
 docker rm --force try-web > /dev/null
 end

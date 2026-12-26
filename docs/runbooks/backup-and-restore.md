@@ -112,7 +112,7 @@ grant usage on schema public to monitor;
 
 ## Drills
 
-`restore.mjs --test` prints a line for this table. Before the first real person's data, and once a year, somebody who did not write this page also does "Bring everything back" in a second stack.
+`restore.mjs --test` prints a line for this table. Before the first real person's data, and once a year, somebody who did not write this page also does "Bring everything back" in a second stack: on a machine of its own, or on this one while the first stack is stopped. The ports have to be the same, because the copy holds the addresses that sign-in accepts. The passwords of the people in it are the ones from then.
 
 | Date | Copy | It took | Result |
 | ---- | ---- | ------- | ------ |

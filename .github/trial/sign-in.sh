@@ -13,6 +13,8 @@ began=$SECONDS
 expect 0 "it works again after its database was away" "signs in" node $S --wait 60
 note "INFO with the two files it took $((SECONDS - began)) s"
 expect 0 "Keycloak counts sign-ins" 'event="login"' compose exec -T keycloak bash -c "exec 3<>/dev/tcp/127.0.0.1/9000; printf 'GET /metrics HTTP/1.0\r\n\r\n' >&3; grep keycloak_user_events_total <&3"
+compose stop keycloak > /dev/null 2>&1
+holds "Keycloak hears the stop signal behind Docker's own first process" test "$(docker inspect --format '{{.State.ExitCode}}' "$(compose ps --all --quiet keycloak)")" = 143
 # The same without the two files of keycloak/conf: are they still needed?
 cat > compose.override.yaml <<'J'
 services:

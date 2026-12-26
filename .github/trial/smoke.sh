@@ -29,7 +29,8 @@ services:
     build: !reset null
     command: [node, /try/server.mjs]
     stop_grace_period: 5s
-    environment: { V: '\${V:-good}' }
+    # Docker looks for a name that is gone elsewhere too, for seconds, and Node asks for four names at a time.
+    environment: { V: '\${V:-good}', UV_THREADPOOL_SIZE: 64 }
     volumes: ['./try:/try:ro']
     healthcheck: { test: [CMD, node, -e, "fetch('http://127.0.0.1:8000/readyz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"] }
 J
