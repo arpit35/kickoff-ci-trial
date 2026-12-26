@@ -42,9 +42,7 @@ describe('the commands of a step', { skip }, () => {
 describe("this repository's workflows", () => {
   const flows = Object.entries(ownWorkflows()).map(([file, text]) => ({ file, ...parseYaml(text) }))
   const steps = flows.flatMap(({ file, jobs }) =>
-    Object.values(jobs).flatMap((job) =>
-      (job.steps ?? []).map((step) => ({ at: `${file}: ${step.name}`, ...step })),
-    ),
+    Object.values(jobs).flatMap((job) => (job.steps ?? []).map((step) => ({ at: `${file}: ${step.name}`, ...step }))),
   )
 
   it('run in bash on every system, also in a job whose own defaults take the place of those at the top', () => {
