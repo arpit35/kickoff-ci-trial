@@ -38,7 +38,7 @@ node infra/docker/release.mjs release --to <commit> --url https://<the product's
 ```
 
 It migrates the database, starts the new version, waits until it is ready, switches, watches it for two minutes from inside and outside, and removes the old one. Let it finish. Ctrl+C counts as a failed release: the version before comes back. A second Ctrl+C ends the script
-where it is, and then two versions can serve side by side: `rollback`, or the same release once more, leaves one of them.
+where it is, and then two versions can serve side by side, or the new one stands there without having started: `rollback`, or the same release once more, leaves one of them.
 
 **Only a secret or a setting changed?** A container keeps the values it started with, and the version that serves is otherwise left alone. So name its commit once more, with `--again`:
 
