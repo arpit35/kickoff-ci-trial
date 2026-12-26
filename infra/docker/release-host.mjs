@@ -148,11 +148,15 @@ export function composeHost({ root, file, run, log, now, sleep }) {
     }
     const before = newest(old)
     const leaving = old.filter(({ service }) => beside.includes(service))
-    /** What runs of it, and as many again. Where two versions run, one of them is counted. */
+    /**
+     * What runs of it, and beside that as many as the Compose file says (`replicas`, `scale`). Where it says nothing,
+     * as many as run now; where two versions run, one of them is counted.
+     */
     const twice = (service) => {
       const its = leaving.filter((one) => one.service === service)
       const versions = Object.values(Object.groupBy(its, releasedAt)).map(({ length }) => length)
-      return its.length + Math.max(1, ...versions)
+      const { deploy, scale = deploy?.replicas } = model.services[service]
+      return its.length + (scale || Math.max(1, ...versions))
     }
     const isOld = ({ id }) => old.some((one) => one.id === id)
     const known = (each) => ({ ...each, before: old.find(({ id }) => id === each.id)?.restarts })

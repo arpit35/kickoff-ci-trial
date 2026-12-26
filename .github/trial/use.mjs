@@ -26,6 +26,16 @@ setInterval(() => {
     () => {},
   )
 }, 5000)
+// What a real product's server says: its own lines, as OpenTelemetry's logging handler sends them.
+const line = (severityNumber, severityText, text) => ({ timeUnixNano: `${Date.now()}000000`, severityNumber, severityText, body: { stringValue: text } })
+setInterval(() => {
+  const logRecords = [line(9, 'INFO', 'a habit was read'), ...(process.env.QUIET ? [] : [line(13, 'WARN', 'the reminder is late'), line(17, 'ERROR', 'the reminder was not sent')])]
+  const body = { resourceLogs: [{ resource: { attributes: [{ key: 'service.name', value: { stringValue: 'api' } }] }, scopeLogs: [{ logRecords }] }] }
+  fetch('http://localhost:4318/v1/logs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(
+    (r) => (count[`logs ${r.status}`] = (count[`logs ${r.status}`] ?? 0) + 1),
+    () => {},
+  )
+}, 5000)
 // One person signs in each minute, after a mistyped password.
 if (!process.env.NO_SIGN_IN) setInterval(() => spawn(process.execPath, ['infra/docker/keycloak/sign-in-check.mjs'], { stdio: 'ignore' }), 60_000)
 setInterval(() => console.log(now(), JSON.stringify(count)), 30_000)

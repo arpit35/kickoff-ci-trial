@@ -48,7 +48,7 @@ case $what in
     until_mail 14 'FIRING.*DatabaseConnectionsHigh'; runbook DatabaseConnectionsHigh docs/runbooks/database.md#databaseconnectionshigh
     until_mail 14 'FIRING.*CacheMemoryHigh'; runbook CacheMemoryHigh docs/runbooks/database.md#cachememoryhigh
     expect 0 "the product goes on meanwhile" items curl -fsS http://localhost:8080/api/v1/habits
-    docker compose exec -T postgres pkill pgbench; docker compose exec -T valkey valkey-cli flushall
+    sql -U postgres -c "select count(pg_terminate_backend(pid)) from pg_stat_activity where query like '%pg_sleep(3000)%' and pid <> pg_backend_pid()"; docker compose exec -T valkey valkey-cli flushall
     until_mail 6 'RESOLVED.*DatabaseConnectionsHigh'; until_mail 6 'RESOLVED.*CacheMemoryHigh'
     only 'DatabaseConnectionsHigh|CacheMemoryHigh' ;;
   sign-in)

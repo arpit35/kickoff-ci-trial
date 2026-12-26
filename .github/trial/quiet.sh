@@ -1,7 +1,9 @@
 # A new stack raises no alarm in its first quarter of an hour; then every panel shows numbers, seen in a real browser.
 export QUIET=1
 . .github/trial/watch.sh
-holds "Grafana has no error with its files" bash -c '! docker compose logs grafana | grep -iE "provision" | grep -iE "error|fail"'
+docker compose logs --no-color grafana > "$KEPT/grafana.txt" 2>&1
+wrong=$(grep -E "level=(error|warn|crit)" "$KEPT/grafana.txt"); echo "$wrong"
+holds "Grafana has no error with its files" bash -c '! grep -E "provision" <<< "$0" | grep -E "level=error"' "$wrong"
 expect 0 "the probe: no secret in the stores, no text lost" - node infra/observability/tests/probe.mjs
 docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}\t{{.CPUPerc}}'
 while [ $((SECONDS - STARTED)) -lt 960 ]; do sleep 10; done

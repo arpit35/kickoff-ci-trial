@@ -33,11 +33,11 @@ function repo(release = {}) {
 
 /**
  * A host and the programs around it. `web` holds a port of the machine, `api` and `worker` do not. `health(ref)` says how
- * a container of that image does; the default is well. `silent(line)` says which commands get no answer.
+ * a container of that image does; the default is well. `replicas` is what the Compose file says about `api`. `silent(line)` says which commands get no answer.
  */
 function host(state = {}) {
   const at = { calls: [], containers: [], time: 0, serial: 0, health: () => 'healthy', signed: () => true, migrates: true, diff: '', stops: true, ...state }
-  const model = { services: { web: { ports: [{ published: '8080' }], build: {} }, api: {}, worker: {}, migrate: {} } }
+  const model = { services: { web: { ports: [{ published: '8080' }], build: {} }, api: at.replicas ? { deploy: { replicas: at.replicas } } : {}, worker: {}, migrate: {} } }
   const place = (service, image, labels) => at.containers.push({ id: `${service}-${++at.serial}`, service, image, labels, status: 'running', restarts: 0 })
   for (const [service, image, labels] of at.begin ?? []) place(service, image, labels ?? {})
   const say = (out, ok = true) => ({ ok, missing: false, out: ok ? out : '', err: ok ? '' : out })
@@ -144,6 +144,21 @@ describe('a release', () => {
     assert.match(said, /api: stays as it is/)
     assert.deepEqual(steps(at), ['pull', 'compose rm', 'compose up'], 'and no migration without a new api')
     assert.match((await ask(['release', '--to', NEW], at)).said.split('\n').at(-1), /^nothing to do: this version serves already/)
+  })
+
+  it('starts as many of a service as the Compose file says, the first time too, and otherwise as many as run', async () => {
+    const count = (at, name) => at.serves()[name].length
+    const first = host({ replicas: 3 })
+    assert.equal((await ask(['release', '--to', NEW], first)).code, EXIT.done)
+    assert.deepEqual([count(first, 'api'), count(first, 'worker'), first.containers.length], [3, 1, 5])
+
+    const more = host({ replicas: 3, begin: begin('a') })
+    await ask(['release', '--to', NEW], more)
+    assert.deepEqual([count(more, 'api'), more.containers.length], [3, 5])
+
+    const byHand = host({ begin: [...begin('a'), ['api', ref('api', 'a')]] })
+    await ask(['release', '--to', NEW], byHand)
+    assert.deepEqual([count(byHand, 'api'), byHand.containers.length], [2, 4])
   })
 
   it('starts the same version again when it is told to, because a changed secret reaches no container that runs', async () => {
