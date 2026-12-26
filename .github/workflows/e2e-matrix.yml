@@ -74,8 +74,10 @@ jobs:
       fail-fast: false
       matrix:
         include: ${{ fromJSON(needs.cells.outputs.cells) }}
+    # The shell again: these defaults take the place of the ones at the top, and are not added to them. Windows has another.
     defaults:
       run:
+        shell: bash
         working-directory: ${{ matrix.folder }}
     steps:
       # The settings name a runner for each system. A wrong one would prove a system that nobody tried.

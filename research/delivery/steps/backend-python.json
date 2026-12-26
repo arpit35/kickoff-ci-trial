@@ -72,12 +72,14 @@
       ]
     },
     {
-      "id": "backend-coverage", "kind": "unit", "cwd": "backend", "lock": false,
+      "id": "backend-coverage", "kind": "unit", "cwd": "backend", "program": "uv", "lock": false,
       "onlyIf": ["backend/pyproject.toml"], "needs": ["backend-tests"],
       "inputs": ["backend/**"],
-      "files": ["backend/{apps,libs}/*/src/**/*.py"], "wholeWhen": ["backend/.coveragerc"],
-      "command": ["uv", "run", "--frozen", "coverage", "report", "--skip-covered", "--fail-under={coverage}"],
-      "scoped": ["uv", "run", "--frozen", "coverage", "report", "--fail-under={coverage}", "{file}"]
+      "command": [
+        "node", "../research/delivery/tools/changed-coverage.mjs", "--base", "{base}", "--lcov",
+        "{logs}/{step}/lcov.info", "--limit", "{coverage}", "--", "uv", "run", "--frozen", "coverage", "lcov", "-o",
+        "{logs}/{step}/lcov.info"
+      ]
     },
     {
       "id": "backend-audit", "kind": "scan", "program": "trivy", "ifMissing": "note", "onlyIf": ["backend/uv.lock"],

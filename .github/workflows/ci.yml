@@ -95,8 +95,10 @@ jobs:
       fail-fast: false
       matrix:
         include: ${{ fromJSON(needs.changes.outputs.check_list) }}
+    # The shell again: these defaults take the place of the ones at the top, and are not added to them.
     defaults:
       run:
+        shell: bash
         working-directory: ${{ matrix.folder }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

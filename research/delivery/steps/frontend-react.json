@@ -115,7 +115,8 @@
       ]
     },
     {
-      "id": "frontend-tests", "kind": "related-unit", "cwd": "frontend", "onlyIf": ["frontend/package.json"],
+      "id": "frontend-tests", "kind": "related-unit", "cwd": "frontend", "program": "pnpm",
+      "onlyIf": ["frontend/package.json"],
       "needs": ["frontend-install"],
       "inputs": ["frontend/**", "!frontend/e2e/**", "!frontend/**/*.md", "shared/**"],
       "files": ["frontend/{src,tests}/**/*.{ts,tsx}"],
@@ -131,13 +132,13 @@
         "--coverage.thresholds.functions={coverage}", "--coverage.thresholds.lines={coverage}"
       ],
       "scoped": [
-        "pnpm", "exec", "vitest", "related", "--run", "--reporter=default", "--reporter=junit",
-        "--outputFile.junit={report}", "{file}"
+        "node", "../research/delivery/tools/changed-coverage.mjs", "--base", "{base}", "--lcov",
+        "{logs}/{step}/lcov.info", "--limit", "{coverage}", "--", "pnpm", "exec", "vitest", "related", "--run",
+        "--reporter=default", "--reporter=junit", "--outputFile.junit={report}", "{file}"
       ],
       "coverageArgs": [
-        "--coverage", "--coverage.include={source}", "--coverage.thresholds.statements={coverage}",
-        "--coverage.thresholds.branches={coverage}", "--coverage.thresholds.functions={coverage}",
-        "--coverage.thresholds.lines={coverage}"
+        "--coverage", "--coverage.include={source}", "--coverage.reporter=lcovonly",
+        "--coverage.reportsDirectory={logs}/{step}"
       ],
       "rerun": [
         "pnpm", "exec", "vitest", "run", "--reporter=default", "--reporter=junit", "--outputFile.junit={report}",
