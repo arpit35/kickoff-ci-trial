@@ -12,7 +12,8 @@ const statements = statementsOf(pipeline)
 const BROWSER = new URL('../alloy/browser.alloy', import.meta.url)
 const browser = existsSync(BROWSER) ? parseFile(BROWSER) : undefined // a project without a web app deletes it
 
-const through = (what, record) => runStatements(statements[what], { attributes: {}, resource: { attributes: {} }, ...record })
+const through = (what, record) =>
+  runStatements(statements[what], { attributes: {}, resource: { attributes: {} }, ...record })
 const inAttribute = (what) => (text) => through(what, { attributes: { note: text } }).attributes.note
 
 /** The text as one field among others, with its quotation marks escaped. What it became has to be readable JSON still. */
@@ -32,7 +33,8 @@ const PLACES = {
   'an attribute of the service that logs': inAttribute('log resource'),
   'a log line': (text) => through('log log', { body: text }).body,
   'a log line in JSON': (text) => inJson(text, (line) => through('log log', { body: line }).body),
-  'a log line that is a group of fields': (text) => JSON.parse(through('log log', { body: { event: text } }).body).event,
+  'a log line that is a group of fields': (text) =>
+    JSON.parse(through('log log', { body: { event: text } }).body).event,
   'an attribute of the service that measures': inAttribute('metric resource'),
   ...(browser && {
     'a line from a browser': (text) => runStages(browser, 'browser', text),
@@ -56,10 +58,19 @@ for (const [place, clean] of Object.entries(PLACES)) {
 
 test('what stands around a secret stays, so the line can still be read', () => {
   const line = PLACES['a log line']
-  equal(line('sign-in failed with password=abc123 for the user'), 'sign-in failed with password=[REDACTED] for the user')
-  equal(line('cannot reach postgresql://app:abc123@postgres:5432/app'), 'cannot reach postgresql://[REDACTED]@postgres:5432/app')
+  equal(
+    line('sign-in failed with password=abc123 for the user'),
+    'sign-in failed with password=[REDACTED] for the user',
+  )
+  equal(
+    line('cannot reach postgresql://app:abc123@postgres:5432/app'),
+    'cannot reach postgresql://[REDACTED]@postgres:5432/app',
+  )
   equal(line('{"password": "a b c", "user": 7}'), '{"password": "[REDACTED]", "user": 7}')
-  equal(line('GET /callback?state=1&code=abc123&next=2 took 12 ms'), 'GET /callback?state=1&code=[REDACTED]&next=2 took 12 ms')
+  equal(
+    line('GET /callback?state=1&code=abc123&next=2 took 12 ms'),
+    'GET /callback?state=1&code=[REDACTED]&next=2 took 12 ms',
+  )
 })
 
 test('a log line that is a group of fields is masked too', () => {
@@ -68,7 +79,14 @@ test('a log line that is a group of fields is masked too', () => {
 })
 
 test('fields with a telling name go, the fields that explain a fault stay', () => {
-  for (const what of ['trace resource', 'trace span', 'trace spanevent', 'log resource', 'log log', 'metric resource']) {
+  for (const what of [
+    'trace resource',
+    'trace span',
+    'trace spanevent',
+    'log resource',
+    'log log',
+    'metric resource',
+  ]) {
     const fields = { ...Object.fromEntries(DELETED.map((name) => [name, 'something'])), ...FIELDS_KEPT }
     const { attributes } = through(what, { attributes: fields })
     delete attributes['deployment.environment.name'] // the statements add this one
@@ -77,7 +95,8 @@ test('fields with a telling name go, the fields that explain a fault stay', () =
 })
 
 test('the message of an exception goes, its type and the lines of code stay', () => {
-  const stack = 'Traceback (most recent call last):\n  File "/app/a.py", line 4, in create\nValueError: Ada is not a number'
+  const stack =
+    'Traceback (most recent call last):\n  File "/app/a.py", line 4, in create\nValueError: Ada is not a number'
   for (const what of ['trace spanevent', 'log log']) {
     const { attributes } = through(what, { attributes: { 'exception.message': 'Ada', 'exception.stacktrace': stack } })
     equal('exception.message' in attributes, false)
@@ -105,7 +124,11 @@ test('a metric keeps only the labels of its list', () => {
 
 test('what a browser adds to its lines is masked', { skip: !browser && 'the project has no browser part' }, () => {
   equal(
-    runStages(browser, 'browser', 'kind=event page_url="https://example.com/orders?q=ada#x" user_username="ada" user_email=ada view_name=orders'),
+    runStages(
+      browser,
+      'browser',
+      'kind=event page_url="https://example.com/orders?q=ada#x" user_username="ada" user_email=ada view_name=orders',
+    ),
     'kind=event page_url="https://example.com/orders?[REDACTED]" user_username=[REDACTED] user_email=[REDACTED] view_name=orders',
   )
 })

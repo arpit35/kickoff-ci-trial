@@ -50,10 +50,21 @@ export const wrongUse = (message) => new Refusal(message, 2)
  */
 export function runProgram(command, args, { cwd, input, show = false, env, timeoutMs } = {}) {
   const { status, stdout, stderr, error } = spawnSync(command, args, {
-    cwd, input, encoding: 'utf8', windowsHide: true, timeout: timeoutMs, maxBuffer: 64 * 1024 * 1024,
-    env: { ...process.env, ...env }, stdio: show ? 'inherit' : 'pipe',
+    cwd,
+    input,
+    encoding: 'utf8',
+    windowsHide: true,
+    timeout: timeoutMs,
+    maxBuffer: 64 * 1024 * 1024,
+    env: { ...process.env, ...env },
+    stdio: show ? 'inherit' : 'pipe',
   })
-  return { ok: status === 0 && !error, missing: error?.code === 'ENOENT', out: stdout ?? '', err: stderr || (error?.message ?? '') }
+  return {
+    ok: status === 0 && !error,
+    missing: error?.code === 'ENOENT',
+    out: stdout ?? '',
+    err: stderr || (error?.message ?? ''),
+  }
 }
 
 /** Docker's builder compares paths by letter, and a terminal may hand us `c:` where Docker says `C:`. */
@@ -62,7 +73,8 @@ export const upperDrive = (path) => path.replace(/^[a-z]:/, (drive) => drive.toU
 export const linesOf = (text) => text.split(/\r?\n/).filter((line) => line.trim())
 export const lastLine = (text) => linesOf(text).at(-1)?.trim() ?? ''
 /** Compose prints one JSON object on each line; older ones printed a list. */
-const rowsOf = (text) => (text.trim().startsWith('[') ? JSON.parse(text) : linesOf(text).map((line) => JSON.parse(line)))
+const rowsOf = (text) =>
+  text.trim().startsWith('[') ? JSON.parse(text) : linesOf(text).map((line) => JSON.parse(line))
 
 /** The settings of the stack, or none in a repository without them. */
 export function readSettings(root) {
@@ -91,11 +103,16 @@ export function toolProblems(run) {
   // Whoever released with `docker context use <server>` still speaks to it. `down` and `reset` would meet the product there.
   const host = run('docker', ['context', 'inspect', '--format', '{{.Endpoints.docker.Host}}']).out.trim()
   if (/^(ssh|tcp|https?):\/\/(?!(localhost|127\.0\.0\.1|\[::1\])([:/]|$))/.test(host)) {
-    return [`Docker speaks to another machine (${host}), and this stack is for this one: choose yours with docker context use (docker context ls names it), and take DOCKER_HOST and DOCKER_CONTEXT out of this terminal`]
+    return [
+      `Docker speaks to another machine (${host}), and this stack is for this one: choose yours with docker context use (docker context ls names it), and take DOCKER_HOST and DOCKER_CONTEXT out of this terminal`,
+    ]
   }
   const engine = run('docker', ['version', '--format', '{{.Server.Version}}'])
   if (!engine.ok) return [`Docker is installed but does not answer: start it (${lastLine(engine.err)})`]
-  return [['Compose', compose.out, OLDEST.compose], ['Docker Engine', engine.out, OLDEST.engine]]
+  return [
+    ['Compose', compose.out, OLDEST.compose],
+    ['Docker Engine', engine.out, OLDEST.engine],
+  ]
     .filter(([, found, oldest]) => !isNewEnough(found, oldest))
     .map(([name, found, oldest]) => `${name} is ${found.trim()}, and this stack needs ${oldest.join('.')} or newer`)
 }
@@ -103,7 +120,9 @@ export function toolProblems(run) {
 /** Every published port of a resolved model: `[{ service, port, target }]`. */
 export const portsOf = (model) =>
   Object.entries(model.services ?? {}).flatMap(([service, { ports = [] }]) =>
-    ports.filter(({ published }) => published).map(({ published, target }) => ({ service, port: Number(published), target: Number(target) })),
+    ports
+      .filter(({ published }) => published)
+      .map(({ published, target }) => ({ service, port: Number(published), target: Number(target) })),
   )
 
 /** The variable that moves each port: Map of port → name, with the values that hold now. */
@@ -131,10 +150,12 @@ export function listening(platform, run) {
   const table = TABLES[platform]
   const listed = table && run('netstat', table.args)
   if (!listed?.ok) return null
-  return new Map(linesOf(listed.out).flatMap((line) => {
-    const [, port, id] = table.row.exec(line) ?? []
-    return port ? [[Number(port), id ?? null]] : []
-  }))
+  return new Map(
+    linesOf(listed.out).flatMap((line) => {
+      const [, port, id] = table.row.exec(line) ?? []
+      return port ? [[Number(port), id ?? null]] : []
+    }),
+  )
 }
 
 const canBind = (port, host) =>
@@ -155,7 +176,9 @@ export function portTest(platform, run, bind = canBind) {
 export function holderOf(port, platform, run) {
   // Docker listens for its containers with a program of its own, so the containers are asked first.
   const published = run('docker', ['ps', '--format', '{{.Names}}\t{{.Ports}}']).out
-  const containers = linesOf(published).filter((line) => line.includes(`:${port}->`)).map((line) => line.split('\t')[0])
+  const containers = linesOf(published)
+    .filter((line) => line.includes(`:${port}->`))
+    .map((line) => line.split('\t')[0])
   if (containers.length) return `the container ${containers.join(', ')}`
   let name
   if (platform === 'win32') {
@@ -163,8 +186,10 @@ export function holderOf(port, platform, run) {
     name = id && /^"([^"]+)"/m.exec(run('tasklist', ['/FI', `PID eq ${id}`, '/FO', 'CSV', '/NH']).out)?.[1]
     // Windows keeps whole ranges for itself, and then nobody listens.
     if (!id) return 'Windows itself, perhaps (netsh interface ipv4 show excludedportrange protocol=tcp)'
-  } else if (platform === 'darwin') name = /^c(.+)$/m.exec(run('lsof', ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-Fc']).out)?.[1]
-  else name = /\("([^"]+)"/.exec(linesOf(run('ss', ['-Hltnp']).out).find((line) => line.includes(`:${port} `)) ?? '')?.[1]
+  } else if (platform === 'darwin')
+    name = /^c(.+)$/m.exec(run('lsof', ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-Fc']).out)?.[1]
+  else
+    name = /\("([^"]+)"/.exec(linesOf(run('ss', ['-Hltnp']).out).find((line) => line.includes(`:${port} `)) ?? '')?.[1]
   return name || 'a program of another user'
 }
 
@@ -187,7 +212,9 @@ export async function planPorts({ ports, own, variables, mayMove, starting, isFr
       claimed.add(free)
       moved.set(variable, free)
     } else if (starting.has(service)) {
-      const how = variable ? `set ${variable} in .env to a free one` : 'it has no *_HOST_PORT variable that could move it'
+      const how = variable
+        ? `set ${variable} in .env to a free one`
+        : 'it has no *_HOST_PORT variable that could move it'
       problems.push(`port ${port} for ${service} is held by ${holder(port)}: ${how}, or end that program yourself`)
     }
   }
@@ -198,17 +225,25 @@ export async function planPorts({ ports, own, variables, mayMove, starting, isFr
 
 /** The services that did not come up: unhealthy, still starting, or ended with an error. A job that ended well is fine. */
 export const failedIn = (rows) => [
-  ...new Set(rows
-    .filter(({ State, Health, ExitCode }) =>
-      ['exited', 'dead'].includes(State) ? Number(ExitCode) !== 0 : State === 'restarting' || ['unhealthy', 'starting'].includes(Health))
-    .map(({ Service }) => Service)),
+  ...new Set(
+    rows
+      .filter(({ State, Health, ExitCode }) =>
+        ['exited', 'dead'].includes(State)
+          ? Number(ExitCode) !== 0
+          : State === 'restarting' || ['unhealthy', 'starting'].includes(Health),
+      )
+      .map(({ Service }) => Service),
+  ),
 ]
 
 /** Where everything is, one line for each published port. */
 export function addressLines(model, services) {
   const rows = portsOf(model)
     .filter(({ service }) => services.has(service))
-    .map(({ service, port, target }) => [service, NOT_A_PAGE.has(target) ? `127.0.0.1:${port}` : `http://localhost:${port}`])
+    .map(({ service, port, target }) => [
+      service,
+      NOT_A_PAGE.has(target) ? `127.0.0.1:${port}` : `http://localhost:${port}`,
+    ])
   const width = Math.max(0, ...rows.map(([service]) => service.length))
   return rows.map(([service, address]) => `  ${service.padEnd(width)}  ${address}`)
 }
@@ -226,7 +261,8 @@ function stackAt(root, run) {
   const hasEnv = existsSync(join(root, '.env'))
   // The example files stand below .env, so the model also resolves before .env exists, or while it lacks a new variable.
   const files = [...examplesOf(root), ...(hasEnv ? [join(root, '.env')] : [])].flatMap((file) => ['--env-file', file])
-  const compose = (args, options) => run('docker', ['compose', ...files, ...args], { cwd: upperDrive(root), ...options })
+  const compose = (args, options) =>
+    run('docker', ['compose', ...files, ...args], { cwd: upperDrive(root), ...options })
   const model = () => {
     const { ok, out, err } = compose(['--profile', '*', 'config', '--format', 'json'])
     if (!ok) throw new Error(`docker compose config failed: ${err.trim()}`)
@@ -239,17 +275,28 @@ function stackAt(root, run) {
   /** The volumes with this project's mark: `[{ name, key }]`, `key` as the Compose file calls it. */
   const volumes = (project) => {
     const filter = ['--filter', `label=${LABEL}.project=${project}`]
-    const { ok, out, err } = run('docker', ['volume', 'ls', ...filter, '--format', `{{.Name}}\t{{.Label "${LABEL}.volume"}}`])
+    const { ok, out, err } = run('docker', [
+      'volume',
+      'ls',
+      ...filter,
+      '--format',
+      `{{.Name}}\t{{.Label "${LABEL}.volume"}}`,
+    ])
     if (!ok) throw new Error(`docker volume ls failed: ${err.trim()}`)
-    return linesOf(out).map((line) => line.split('\t')).map(([name, key]) => ({ name, key }))
+    return linesOf(out)
+      .map((line) => line.split('\t'))
+      .map(([name, key]) => ({ name, key }))
   }
   return { hasEnv, compose, model, containers, volumes }
 }
 
 /** The Compose files whose variables count, the root's and those below infra/. */
 function composeTexts(root) {
-  const below = existsSync(join(root, 'infra')) ? readdirSync(join(root, 'infra'), { recursive: true }).map((name) => join('infra', name)) : []
-  return ['compose.yaml', ...below].filter((name) => /^compose[\w.-]*\.ya?ml$/.test(basename(name)) && existsSync(join(root, name)))
+  const below = existsSync(join(root, 'infra'))
+    ? readdirSync(join(root, 'infra'), { recursive: true }).map((name) => join('infra', name))
+    : []
+  return ['compose.yaml', ...below]
+    .filter((name) => /^compose[\w.-]*\.ya?ml$/.test(basename(name)) && existsSync(join(root, name)))
     .map((name) => readFileSync(join(root, name), 'utf8'))
 }
 
@@ -268,11 +315,20 @@ async function look({ root, stack, starts, run, platform, env, isFree }) {
   }
   const starting = new Set(Object.keys(model.services).filter((name) => starts(name, model.services[name])))
   const values = { ...valuesOf(stack.hasEnv ? readFileSync(join(root, '.env'), 'utf8') : ''), ...env }
-  const own = new Set(stack.containers().flatMap(({ Publishers }) => Publishers ?? []).map(({ PublishedPort }) => PublishedPort))
+  const own = new Set(
+    stack
+      .containers()
+      .flatMap(({ Publishers }) => Publishers ?? [])
+      .map(({ PublishedPort }) => PublishedPort),
+  )
   const { moved, problems: taken } = await planPorts({
-    ports: portsOf(model), own, starting, mayMove: !stack.hasEnv,
+    ports: portsOf(model),
+    own,
+    starting,
+    mayMove: !stack.hasEnv,
     variables: portVariables(composeTexts(root), values),
-    isFree: isFree ?? portTest(platform, run), holder: (port) => holderOf(port, platform, run),
+    isFree: isFree ?? portTest(platform, run),
+    holder: (port) => holderOf(port, platform, run),
   })
   return { problems: [...problems, ...taken], moved, model }
 }
@@ -281,7 +337,10 @@ async function look({ root, stack, starts, run, platform, env, isFree }) {
 function start({ stack, profiles, apps, waitSeconds, say }) {
   const wait = ['up', '--detach', '--wait', '--wait-timeout', String(waitSeconds)]
   // Our own apps second: when the first line fails it is the machine or the services, never the code.
-  const steps = [profiles.length && [...profiles.flatMap((name) => ['--profile', name]), ...wait], apps.length && ['--profile', '*', ...wait, '--build', ...apps]]
+  const steps = [
+    profiles.length && [...profiles.flatMap((name) => ['--profile', name]), ...wait],
+    apps.length && ['--profile', '*', ...wait, '--build', ...apps],
+  ]
   for (const args of steps.filter(Boolean)) {
     say(`stack: docker compose ${args.join(' ')}`)
     if (stack.compose(args, { show: true }).ok) continue
@@ -290,7 +349,9 @@ function start({ stack, profiles, apps, waitSeconds, say }) {
       say(`\n---- ${service}, its last 50 lines`)
       stack.compose(['--profile', '*', 'logs', '--tail', '50', '--no-color', service], { show: true })
     }
-    say(`\nstack: ${failed.join(', ') || 'Docker'} did not start. infra/docker/README.md, "When something does not work", has the usual reasons`)
+    say(
+      `\nstack: ${failed.join(', ') || 'Docker'} did not start. infra/docker/README.md, "When something does not work", has the usual reasons`,
+    )
     return false
   }
   return true
@@ -310,19 +371,30 @@ async function up(context) {
   const code = writeEnv(root)
   if (code) return code
   for (const [name, port] of moved) say(`stack: ${name}=${port} in the new .env, because the usual port is taken`)
-  if (moved.size) appendFileSync(join(root, '.env'), `\n# The usual ports were taken when this file was written.\n${[...moved].map(([name, port]) => `${name}=${port}\n`).join('')}`)
+  if (moved.size)
+    appendFileSync(
+      join(root, '.env'),
+      `\n# The usual ports were taken when this file was written.\n${[...moved].map(([name, port]) => `${name}=${port}\n`).join('')}`,
+    )
   const stack = stackAt(root, run)
   if (!start({ stack, profiles, apps, waitSeconds, say })) return 1
-  const running = new Set(stack.containers().filter(({ State }) => State === 'running').map(({ Service }) => Service))
+  const running = new Set(
+    stack
+      .containers()
+      .filter(({ State }) => State === 'running')
+      .map(({ Service }) => Service),
+  )
   say(['\nstack: it runs. The passwords are in .env.', '', ...addressLines(stack.model(), running)].join('\n'))
-  if (running.has('keycloak')) for (const name of localPeople(root)) say(`  Sign in as ${name}; the password is SEED_USER_PASSWORD in .env`)
+  if (running.has('keycloak'))
+    for (const name of localPeople(root)) say(`  Sign in as ${name}; the password is SEED_USER_PASSWORD in .env`)
   return 0
 }
 
 async function check(context) {
   const { problems, moved } = await look(context)
   for (const problem of problems) context.say(`stack: ${problem}`)
-  for (const [name, port] of moved) context.say(`stack: the usual port is taken, so up would write ${name}=${port} into the new .env`)
+  for (const [name, port] of moved)
+    context.say(`stack: the usual port is taken, so up would write ${name}=${port} into the new .env`)
   if (!problems.length) context.say('stack: nothing is in the way')
   return problems.length ? 1 : 0
 }
@@ -351,18 +423,34 @@ function reset({ root, stack, run, say, confirm }) {
   const isOurs = ({ name, key }) => model.volumes?.[key]?.name === name && !model.volumes[key].external
   const ours = marked.filter(isOurs)
   const rest = marked.filter((volume) => !isOurs(volume))
-  const where = run('docker', ['ps', '--all', '--filter', `label=${LABEL}.project=${model.name}`, '--format', `{{.Label "${LABEL}.project.working_dir"}}`])
+  const where = run('docker', [
+    'ps',
+    '--all',
+    '--filter',
+    `label=${LABEL}.project=${model.name}`,
+    '--format',
+    `{{.Label "${LABEL}.project.working_dir"}}`,
+  ])
   const others = [...new Set(linesOf(where.out))].filter((folder) => !samePlace(folder, root))
   if (!where.ok || others.length) {
-    say(`stack: nothing was deleted. The project name ${model.name} is also used in ${others.join(', ') || 'a place Docker did not name'}: give one of the two another COMPOSE_PROJECT_NAME`)
+    say(
+      `stack: nothing was deleted. The project name ${model.name} is also used in ${others.join(', ') || 'a place Docker did not name'}: give one of the two another COMPOSE_PROJECT_NAME`,
+    )
     return 1
   }
-  if (rest.length) say(`stack: left alone, because compose.yaml does not know them: ${rest.map(({ name }) => name).join(', ')}`)
+  if (rest.length)
+    say(`stack: left alone, because compose.yaml does not know them: ${rest.map(({ name }) => name).join(', ')}`)
   if (!ours.length) {
     say(`stack: the project ${model.name} has no data to delete`)
     return 0
   }
-  say(['stack: reset stops this stack and deletes for ever, with everything in them, the volumes:', ...ours.map(({ name }) => `  ${name}`), 'The code, .env, the images and every other project stay as they are.'].join('\n'))
+  say(
+    [
+      'stack: reset stops this stack and deletes for ever, with everything in them, the volumes:',
+      ...ours.map(({ name }) => `  ${name}`),
+      'The code, .env, the images and every other project stay as they are.',
+    ].join('\n'),
+  )
   if (confirm !== model.name) {
     if (confirm) say(`stack: this project is called ${model.name}, not ${confirm}`)
     say(`stack: nothing was deleted. With the owner's yes: node infra/docker/stack.mjs reset --confirm ${model.name}`)
@@ -384,7 +472,8 @@ function readArgs(argv) {
   const options = { command, profiles: [], confirm: null }
   for (let i = 0; i < rest.length; i += 2) {
     const [flag, value] = [rest[i], rest[i + 1]]
-    const fits = (flag === '--confirm' && command === 'reset') || (flag === '--profile' && ['up', 'check'].includes(command))
+    const fits =
+      (flag === '--confirm' && command === 'reset') || (flag === '--profile' && ['up', 'check'].includes(command))
     if (!fits) throw wrongUse(`${command} does not know ${flag}; see --help`)
     if (!value || value.startsWith('-')) throw wrongUse(`${flag} needs a value`)
     if (flag === '--confirm') options.confirm = value
@@ -393,18 +482,31 @@ function readArgs(argv) {
   return options
 }
 
-export async function main(argv, { root = ROOT, run = runProgram, env = process.env, platform = process.platform, isFree, say = console.log } = {}) {
+export async function main(
+  argv,
+  { root = ROOT, run = runProgram, env = process.env, platform = process.platform, isFree, say = console.log } = {},
+) {
   try {
     const { command, profiles, confirm } = readArgs(argv)
-    if (!existsSync(join(root, 'compose.yaml'))) throw wrongUse('there is no compose.yaml in the root of this repository')
+    if (!existsSync(join(root, 'compose.yaml')))
+      throw wrongUse('there is no compose.yaml in the root of this repository')
     const { stack: settings = {} } = readSettings(root)
     const wanted = [...new Set([...(settings.profiles ?? []), ...profiles])]
     const apps = (settings.apps ?? []).filter((app) => existsSync(join(root, app.exists))).map(({ service }) => service)
     return await COMMANDS[command]({
-      root, run, env, platform, isFree, say, confirm, apps, profiles: wanted,
+      root,
+      run,
+      env,
+      platform,
+      isFree,
+      say,
+      confirm,
+      apps,
+      profiles: wanted,
       stack: stackAt(root, run),
       waitSeconds: settings.waitSeconds ?? 600,
-      starts: (name, service) => apps.includes(name) || !service.profiles?.length || service.profiles.some((one) => wanted.includes(one)),
+      starts: (name, service) =>
+        apps.includes(name) || !service.profiles?.length || service.profiles.some((one) => wanted.includes(one)),
     })
   } catch (error) {
     say(`stack: ${error.message}`)

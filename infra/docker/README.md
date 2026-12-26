@@ -16,18 +16,18 @@ node infra/docker/stack.mjs reset     # lists the data it would delete, and stop
 
 `reset --confirm <project name>` deletes the data of this stack and of no other. That needs the owner's yes, like every other deletion. `down --volumes` asks nobody, so leave it alone.
 
-| Service | Profile | Address on this machine | What it stands for in production |
-|---|---|---|---|
-| `postgres` | core, auth, app | `127.0.0.1:5432` | Any managed or self-run Postgres |
-| `valkey` | core, app | `127.0.0.1:6379` | Any server that speaks the Redis protocol |
-| `storage` | core, app | `http://localhost:8333` | Any S3 store. The stand-in itself never goes to production |
-| `backup-storage` | backup | `http://localhost:8334` | A bucket for the backups, in another account and another place |
-| `mail` | core, auth, app | `http://localhost:8025` | An SMTP service. Here every email stops in this inbox |
-| `keycloak` | auth | `http://localhost:8180` | Keycloak, or another OpenID Connect provider |
-| `migrate` | app | | The step of a deploy that changes the database |
-| `api` | app | `http://localhost:8000` | The same image |
-| `web` | app | `http://localhost:8080` | The same image; `/api` leads to `api` here |
-| `pg-client` | tools | | The database's own programs. The backup scripts run them; nobody starts it by hand |
+| Service          | Profile         | Address on this machine | What it stands for in production                                                   |
+| ---------------- | --------------- | ----------------------- | ---------------------------------------------------------------------------------- |
+| `postgres`       | core, auth, app | `127.0.0.1:5432`        | Any managed or self-run Postgres                                                   |
+| `valkey`         | core, app       | `127.0.0.1:6379`        | Any server that speaks the Redis protocol                                          |
+| `storage`        | core, app       | `http://localhost:8333` | Any S3 store. The stand-in itself never goes to production                         |
+| `backup-storage` | backup          | `http://localhost:8334` | A bucket for the backups, in another account and another place                     |
+| `mail`           | core, auth, app | `http://localhost:8025` | An SMTP service. Here every email stops in this inbox                              |
+| `keycloak`       | auth            | `http://localhost:8180` | Keycloak, or another OpenID Connect provider                                       |
+| `migrate`        | app             |                         | The step of a deploy that changes the database                                     |
+| `api`            | app             | `http://localhost:8000` | The same image                                                                     |
+| `web`            | app             | `http://localhost:8080` | The same image; `/api` leads to `api` here                                         |
+| `pg-client`      | tools           |                         | The database's own programs. The backup scripts run them; nobody starts it by hand |
 
 Each port, memory limit and image is a variable with a default. The list with its explanations is in the root's `.env.example`, or in `env.example` here until it is merged.
 

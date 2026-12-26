@@ -29,8 +29,10 @@ export function playStore({ bucket = 'backups', objects = new Map(), refuse = ()
     const sent = Buffer.from(body ?? '')
     const no = refuse(method, at)
     if (no) return new Response(`<Error><Code>${no.code}</Code></Error>`, { status: no.status })
-    if (!/^AWS4-HMAC-SHA256 Credential=.+, Signature=[0-9a-f]{64}$/.test(headers.authorization)) return new Response('', { status: 403 })
-    if (headers['x-amz-content-sha256'] !== createHash('sha256').update(sent).digest('hex')) return new Response('', { status: 400 })
+    if (!/^AWS4-HMAC-SHA256 Credential=.+, Signature=[0-9a-f]{64}$/.test(headers.authorization))
+      return new Response('', { status: 403 })
+    if (headers['x-amz-content-sha256'] !== createHash('sha256').update(sent).digest('hex'))
+      return new Response('', { status: 400 })
     const [, name, key] = /^\/([^/]+)\/?(.*)$/.exec(at.pathname)
     if (name !== bucket) return new Response('<Error><Code>NoSuchBucket</Code></Error>', { status: 404 })
     const uploadId = at.searchParams.get('uploadId')
@@ -38,11 +40,16 @@ export function playStore({ bucket = 'backups', objects = new Map(), refuse = ()
       // Two for each answer, so that every test also asks for the next page.
       const all = [...objects].sort(([a], [b]) => (a < b ? -1 : 1))
       const from = Number(at.searchParams.get('continuation-token') ?? 0)
-      const items = all.slice(from, from + 2).map(([one, bytes]) => `<Contents><Key>${one}</Key><Size>${bytes.length}</Size></Contents>`)
+      const items = all
+        .slice(from, from + 2)
+        .map(([one, bytes]) => `<Contents><Key>${one}</Key><Size>${bytes.length}</Size></Contents>`)
       const next = from + 2 < all.length ? `<NextContinuationToken>${from + 2}</NextContinuationToken>` : ''
       return new Response(`<ListBucketResult>${items.join('')}${next}</ListBucketResult>`)
     }
-    if (method === 'GET') return objects.has(key) ? new Response(objects.get(key)) : new Response('<Error><Code>NoSuchKey</Code></Error>', { status: 404 })
+    if (method === 'GET')
+      return objects.has(key)
+        ? new Response(objects.get(key))
+        : new Response('<Error><Code>NoSuchKey</Code></Error>', { status: 404 })
     if (method === 'POST' && at.searchParams.has('uploads')) {
       uploads.set(String(uploads.size + 1), [])
       return new Response(`<R><UploadId>${uploads.size}</UploadId></R>`)
@@ -96,7 +103,8 @@ export function playDocker({ databases = {}, dump = {}, after = {}, up = 0 } = {
   const start = (command, args, { env = {} } = {}) => {
     calls.push({ line: [command, ...args].join(' '), args, env })
     const database = args.find((arg) => arg.startsWith('--dbname='))?.slice(9)
-    if (args.includes('up')) return play({ output: [], onEnd: () => ({ status: up, stderr: up ? 'no space left' : '' }) })
+    if (args.includes('up'))
+      return play({ output: [], onEnd: () => ({ status: up, stderr: up ? 'no space left' : '' }) })
     if (args.includes('down')) return play({ output: [] })
     if (args.includes('pg_dump')) {
       const { chunks = [Buffer.from('PGDMP and the rest')], status = 0, stderr = '' } = dump
@@ -122,8 +130,15 @@ export function playDocker({ databases = {}, dump = {}, after = {}, up = 0 } = {
           const { tables, answers = {} } = databases[database]
           if (statement.startsWith("select '")) stdout.write(`${statement.slice(8, -1)}\n`)
           else if (/pg_export_snapshot/.test(statement)) stdout.write('00000003-1\n')
-          else if (/query_to_xml/.test(statement)) for (const [name, rows] of Object.entries(tables)) stdout.write(`${name}|${rows}\n`)
-          else if (/limit 1/.test(statement)) stdout.write(Object.keys(tables).slice(0, 1).map((name) => `${name}\n`).join(''))
+          else if (/query_to_xml/.test(statement))
+            for (const [name, rows] of Object.entries(tables)) stdout.write(`${name}|${rows}\n`)
+          else if (/limit 1/.test(statement))
+            stdout.write(
+              Object.keys(tables)
+                .slice(0, 1)
+                .map((name) => `${name}\n`)
+                .join(''),
+            )
           else if (/md5/.test(statement)) {
             const [, question] = /from \((.*)\) t$/s.exec(statement)
             if (answers[question] === undefined) {
@@ -141,11 +156,24 @@ export function playDocker({ databases = {}, dump = {}, after = {}, up = 0 } = {
 }
 
 /** Runs a script's `main` in the play: `{ code, said }`. A refusal counts as its exit code and its message. */
-export async function runIn(main, argv, { store, docker, env = SECRETS, policy = POLICY, now = () => new Date('2026-05-20T02:00:00Z'), root }) {
+export async function runIn(
+  main,
+  argv,
+  { store, docker, env = SECRETS, policy = POLICY, now = () => new Date('2026-05-20T02:00:00Z'), root },
+) {
   const lines = []
   let code
   try {
-    code = await main(argv, { root, env, start: docker.start, ask: store.ask, wait: async () => {}, now, policy: JSON.stringify(policy), log: (line) => lines.push(line) })
+    code = await main(argv, {
+      root,
+      env,
+      start: docker.start,
+      ask: store.ask,
+      wait: async () => {},
+      now,
+      policy: JSON.stringify(policy),
+      log: (line) => lines.push(line),
+    })
   } catch (error) {
     if (!(error instanceof Refusal)) throw error
     lines.push(error.message)

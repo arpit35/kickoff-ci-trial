@@ -110,12 +110,15 @@ function generalProblems(config) {
 
 function partProblems(part) {
   if (!isObject(part)) return ['it is not a JSON object']
-  const problems = Object.keys(part).filter((key) => !PART_KEYS.includes(key)).map((key) => `there is no setting ${key}`)
+  const problems = Object.keys(part)
+    .filter((key) => !PART_KEYS.includes(key))
+    .map((key) => `there is no setting ${key}`)
   const list = (value, at) => {
     if (value !== undefined && !Array.isArray(value)) problems.push(`${at} must be a list`)
     return Array.isArray(value) ? value.entries() : []
   }
-  const named = (item, at) => (isText(item?.name) ? `${at} (${item.name})` : (problems.push(`${at}: name is missing`), at))
+  const named = (item, at) =>
+    isText(item?.name) ? `${at} (${item.name})` : (problems.push(`${at}: name is missing`), at)
   for (const [i, check] of list(part.checks, 'checks')) {
     const at = named(check, `checks[${i}]`)
     problems.push(...jobProblems(check, at), ...startProblems(check, at))
@@ -154,7 +157,10 @@ export function joinParts(general, parts, delivery = {}, steps = {}) {
   for (const file of [DELIVERY_FILE, ...Object.keys(steps)]) {
     for (const [i, entry] of [excuses[file]?.notChecked ?? []].flat().entries()) {
       if (isTexts(entry?.files)) notChecked.push(...entry.files)
-      else problems.push(`${file}: ${file === DELIVERY_FILE ? 'verify.' : ''}notChecked[${i}] needs files, a list of patterns`)
+      else
+        problems.push(
+          `${file}: ${file === DELIVERY_FILE ? 'verify.' : ''}notChecked[${i}] needs files, a list of patterns`,
+        )
     }
   }
   const rules = [delivery, ...Object.values(steps)].flatMap((part) => part?.scan?.semgrepRules ?? [])
@@ -178,10 +184,12 @@ export function joinParts(general, parts, delivery = {}, steps = {}) {
     problems.push(...wrong.map((problem) => `${file}: ${problem}`))
     if (wrong.length) continue
     Object.assign(config.versions, part.versions)
-    for (const kind of ['checks', 'quick']) config[kind].push(...(part[kind] ?? []).filter(({ name }) => first(name, file)))
+    for (const kind of ['checks', 'quick'])
+      config[kind].push(...(part[kind] ?? []).filter(({ name }) => first(name, file)))
     for (const kind of ONCE) if (part[kind] && first(kind, file)) config[kind] = part[kind]
   }
-  if (config.checks.some((check) => check.toolchain === 'python') && !config.versions.uv) problems.push('versions.uv is missing')
+  if (config.checks.some((check) => check.toolchain === 'python') && !config.versions.uv)
+    problems.push('versions.uv is missing')
   if (config.coverage === undefined && JSON.stringify(config.checks).includes('{coverage}')) {
     problems.push(`${DELIVERY_FILE}: verify.coverage is missing`)
   }

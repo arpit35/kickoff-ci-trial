@@ -13,4 +13,4 @@ the thing. For example, when the product has them:
 Keep a file to a page or two, begin with what it is for, and delete it when it stops being true. Diagrams are text (Mermaid), so that a change shows in a diff.
 
 | File | What it explains |
-|---|---|
+| ---- | ---------------- |

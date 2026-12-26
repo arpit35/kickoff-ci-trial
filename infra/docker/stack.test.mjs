@@ -6,12 +6,24 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { after, describe, it } from 'node:test'
 
-import { addressLines, failedIn, holderOf, isNewEnough, listening, main, planPorts, portTest, portVariables, SETTINGS } from './stack.mjs'
+import {
+  addressLines,
+  failedIn,
+  holderOf,
+  isNewEnough,
+  listening,
+  main,
+  planPorts,
+  portTest,
+  portVariables,
+  SETTINGS,
+} from './stack.mjs'
 
 const made = []
 after(() => made.forEach((dir) => rmSync(dir, { recursive: true, force: true })))
 
-const COMPOSE = 'services: {}\n# read: ${DB_HOST_PORT:-5432} ${WEB_HOST_PORT:-8080}\nx-ports: ["${DB_HOST_PORT:-5432}", "${WEB_HOST_PORT:-8080}"]\n'
+const COMPOSE =
+  'services: {}\n# read: ${DB_HOST_PORT:-5432} ${WEB_HOST_PORT:-8080}\nx-ports: ["${DB_HOST_PORT:-5432}", "${WEB_HOST_PORT:-8080}"]\n'
 const settings = {
   stack: { profiles: ['core'], waitSeconds: 9, apps: [{ service: 'web', exists: 'frontend/package.json' }] },
 }
@@ -28,7 +40,12 @@ const MODEL = {
 function repo(files = {}) {
   const root = mkdtempSync(join(tmpdir(), 'stack-'))
   made.push(root)
-  const all = { 'compose.yaml': COMPOSE, '.env.example': 'DB_PASSWORD=CHANGE_ME\n', [SETTINGS]: JSON.stringify(settings), ...files }
+  const all = {
+    'compose.yaml': COMPOSE,
+    '.env.example': 'DB_PASSWORD=CHANGE_ME\n',
+    [SETTINGS]: JSON.stringify(settings),
+    ...files,
+  }
   for (const [path, text] of Object.entries(all)) {
     mkdirSync(dirname(join(root, path)), { recursive: true })
     writeFileSync(join(root, path), text)
@@ -39,7 +56,16 @@ function repo(files = {}) {
 /** Docker as `state` describes it: `{ run, calls }`. It remembers each command, and `down` and `volume rm` change it. */
 function docker(state = {}) {
   const calls = []
-  const now = { engine: '29.1.3', compose: '5.6.0', model: MODEL, volumes: [], rows: [], folders: [], starts: true, ...state }
+  const now = {
+    engine: '29.1.3',
+    compose: '5.6.0',
+    model: MODEL,
+    volumes: [],
+    rows: [],
+    folders: [],
+    starts: true,
+    ...state,
+  }
   const run = (command, args) => {
     const line = [command, ...args.filter((arg, i) => arg !== '--env-file' && args[i - 1] !== '--env-file')].join(' ')
     calls.push(line)
@@ -48,7 +74,8 @@ function docker(state = {}) {
     if (command !== 'docker') return now.other?.(line) ?? say('', false)
     if (line.includes('compose version')) return say(now.compose)
     if (line.startsWith('docker context')) return say(now.context ?? 'unix:///var/run/docker.sock')
-    if (line.startsWith('docker version')) return now.engine ? say(now.engine) : say('Cannot connect to the Docker daemon', false)
+    if (line.startsWith('docker version'))
+      return now.engine ? say(now.engine) : say('Cannot connect to the Docker daemon', false)
     if (line.includes(' config ')) return say(JSON.stringify(now.model))
     if (line.includes(' ps --all --format json')) return say(now.rows.map((row) => JSON.stringify(row)).join('\n'))
     if (line.startsWith('docker volume ls')) return say(now.volumes.map((row) => row.join('\t')).join('\n'))
@@ -74,11 +101,15 @@ describe('what is in the way', () => {
     const root = repo()
     const absent = docker({ missing: true })
     assert.deepEqual(await ask(['up'], root, absent), {
-      code: 1, said: 'stack: Docker is not installed: Docker Desktop, or Docker Engine with the Compose plugin',
+      code: 1,
+      said: 'stack: Docker is not installed: Docker Desktop, or Docker Engine with the Compose plugin',
     })
     assert.equal(absent.calls.length, 1)
     assert.match((await ask(['up'], root, docker({ engine: null }))).said, /does not answer: start it \(Cannot connect/)
-    assert.match((await ask(['up'], root, docker({ compose: 'v2.20.0' }))).said, /Compose is v2\.20\.0, and this stack needs 2\.24 or newer/)
+    assert.match(
+      (await ask(['up'], root, docker({ compose: 'v2.20.0' }))).said,
+      /Compose is v2\.20\.0, and this stack needs 2\.24 or newer/,
+    )
     assert.ok(!existsSync(join(root, '.env')))
   })
 
@@ -93,11 +124,14 @@ describe('what is in the way', () => {
         assert.deepEqual(there.changed(), [])
       }
     }
-    for (const context of ['npipe:////./pipe/docker_engine', 'tcp://localhost:2375']) assert.equal((await ask(['check'], root, docker({ context }))).code, 0)
+    for (const context of ['npipe:////./pipe/docker_engine', 'tcp://localhost:2375'])
+      assert.equal((await ask(['check'], root, docker({ context }))).code, 0)
   })
 
   it('compares versions as numbers', () => {
-    assert.ok(isNewEnough('v5.6.0', [2, 24]) && isNewEnough('2.24.0-desktop.1', [2, 24]) && !isNewEnough('2.9.1', [2, 24]))
+    assert.ok(
+      isNewEnough('v5.6.0', [2, 24]) && isNewEnough('2.24.0-desktop.1', [2, 24]) && !isNewEnough('2.9.1', [2, 24]),
+    )
     assert.ok(!isNewEnough('dev', [2, 24]))
   })
 
@@ -132,9 +166,20 @@ describe('what is in the way', () => {
 describe('ports', () => {
   const plan = (more) =>
     planPorts({
-      ports: [{ service: 'db', port: 5432 }, { service: 'web', port: 5433 }], own: new Set(), starting: new Set(['db', 'web']),
-      variables: new Map([[5432, 'DB_HOST_PORT'], [5433, 'WEB_HOST_PORT']]), mayMove: true, holder: () => 'somebody',
-      isFree: async (port) => ![5432, 5434].includes(port), ...more,
+      ports: [
+        { service: 'db', port: 5432 },
+        { service: 'web', port: 5433 },
+      ],
+      own: new Set(),
+      starting: new Set(['db', 'web']),
+      variables: new Map([
+        [5432, 'DB_HOST_PORT'],
+        [5433, 'WEB_HOST_PORT'],
+      ]),
+      mayMove: true,
+      holder: () => 'somebody',
+      isFree: async (port) => ![5432, 5434].includes(port),
+      ...more,
     })
 
   it('move to the next one that is free and that no other service wants', async () => {
@@ -149,13 +194,27 @@ describe('ports', () => {
   })
 
   it('are found under the value that .env gives them now', () => {
-    assert.deepEqual([...portVariables([COMPOSE], { DB_HOST_PORT: '6000' })], [[6000, 'DB_HOST_PORT'], [8080, 'WEB_HOST_PORT']])
+    assert.deepEqual(
+      [...portVariables([COMPOSE], { DB_HOST_PORT: '6000' })],
+      [
+        [6000, 'DB_HOST_PORT'],
+        [8080, 'WEB_HOST_PORT'],
+      ],
+    )
   })
 
   it('are read from the system’s own table on Windows, in any language, and on macOS', async () => {
     const table = (out) => () => ({ ok: true, out })
-    const windows = table('  Proto  Lokale Adresse  Remoteadresse  Status  PID\r\n  TCP    127.0.0.1:5432   0.0.0.0:0   ABHÖREN   71\r\n  TCP    [::1]:6379   [::]:0   ABHÖREN   72\r\n  TCP    10.0.0.2:5555   1.2.3.4:443   HERGESTELLT   73\r\n')
-    assert.deepEqual([...listening('win32', windows)], [[5432, '71'], [6379, '72']])
+    const windows = table(
+      '  Proto  Lokale Adresse  Remoteadresse  Status  PID\r\n  TCP    127.0.0.1:5432   0.0.0.0:0   ABHÖREN   71\r\n  TCP    [::1]:6379   [::]:0   ABHÖREN   72\r\n  TCP    10.0.0.2:5555   1.2.3.4:443   HERGESTELLT   73\r\n',
+    )
+    assert.deepEqual(
+      [...listening('win32', windows)],
+      [
+        [5432, '71'],
+        [6379, '72'],
+      ],
+    )
     // A second program may bind there, so the trial alone would say "free".
     const isFree = portTest('win32', windows, async () => true)
     assert.deepEqual([await isFree(5432), await isFree(5555)], [false, true])
@@ -166,10 +225,27 @@ describe('ports', () => {
 
   it('name the program that holds them on each system', () => {
     const answers = (known) => (command, args) => ({ ok: true, out: known[command] ?? '', args })
-    assert.equal(holderOf(5432, 'win32', answers({ netstat: '  TCP  0.0.0.0:5432  0.0.0.0:0  LISTENING  71\n', tasklist: '"postgres.exe","71","Services","0","9 K"' })), 'postgres.exe')
+    assert.equal(
+      holderOf(
+        5432,
+        'win32',
+        answers({
+          netstat: '  TCP  0.0.0.0:5432  0.0.0.0:0  LISTENING  71\n',
+          tasklist: '"postgres.exe","71","Services","0","9 K"',
+        }),
+      ),
+      'postgres.exe',
+    )
     assert.match(holderOf(5432, 'win32', answers({})), /Windows itself/)
     assert.equal(holderOf(5432, 'darwin', answers({ lsof: 'p71\ncpostgres\n' })), 'postgres')
-    assert.equal(holderOf(5432, 'linux', answers({ ss: 'LISTEN 0 244 127.0.0.1:5432 0.0.0.0:* users:(("postgres",pid=71,fd=5))' })), 'postgres')
+    assert.equal(
+      holderOf(
+        5432,
+        'linux',
+        answers({ ss: 'LISTEN 0 244 127.0.0.1:5432 0.0.0.0:* users:(("postgres",pid=71,fd=5))' }),
+      ),
+      'postgres',
+    )
     assert.equal(holderOf(5432, 'linux', answers({})), 'a program of another user')
   })
 })
@@ -177,7 +253,10 @@ describe('ports', () => {
 describe('up', () => {
   it('writes .env with the ports that are free, starts the services, and shows where they are', async () => {
     const root = repo({ 'infra/docker/keycloak/app-users-0.json': '{"users":[{"username":"dev@example.test"}]}' })
-    const rows = [{ Service: 'db', State: 'running', Health: 'healthy' }, { Service: 'keycloak', State: 'running' }]
+    const rows = [
+      { Service: 'db', State: 'running', Health: 'healthy' },
+      { Service: 'keycloak', State: 'running' },
+    ]
     const it = docker({ rows })
     const { code, said } = await ask([], root, it, { taken: [5432] })
     assert.equal(code, 0)
@@ -200,24 +279,36 @@ describe('up', () => {
   })
 
   it('shows the log of the service that failed and of no other', async () => {
-    const rows = [{ Service: 'db', State: 'running', Health: 'unhealthy' }, { Service: 'migrate', State: 'exited', ExitCode: 0 }]
+    const rows = [
+      { Service: 'db', State: 'running', Health: 'unhealthy' },
+      { Service: 'migrate', State: 'exited', ExitCode: 0 },
+    ]
     const it = docker({ starts: false, rows })
     const { code, said } = await ask(['up'], repo(), it)
     assert.equal(code, 1)
     assert.match(said, /stack: db did not start/)
-    assert.deepEqual(it.calls.filter((line) => line.includes(' logs ')), ['docker compose --profile * logs --tail 50 --no-color db'])
+    assert.deepEqual(
+      it.calls.filter((line) => line.includes(' logs ')),
+      ['docker compose --profile * logs --tail 50 --no-color db'],
+    )
   })
 
   it('takes a job that ended well for no failure', () => {
     const rows = [
-      { Service: 'done', State: 'exited', ExitCode: 0 }, { Service: 'broken', State: 'exited', ExitCode: 1 },
-      { Service: 'again', State: 'restarting' }, { Service: 'slow', State: 'running', Health: 'starting' }, { Service: 'plain', State: 'running', Health: '' },
+      { Service: 'done', State: 'exited', ExitCode: 0 },
+      { Service: 'broken', State: 'exited', ExitCode: 1 },
+      { Service: 'again', State: 'restarting' },
+      { Service: 'slow', State: 'running', Health: 'starting' },
+      { Service: 'plain', State: 'running', Health: '' },
     ]
     assert.deepEqual(failedIn(rows), ['broken', 'again', 'slow'])
   })
 
   it('gives a browser’s address only where a page answers', () => {
-    assert.deepEqual(addressLines(MODEL, new Set(['db', 'web'])), ['  db   127.0.0.1:5432', '  web  http://localhost:8080'])
+    assert.deepEqual(addressLines(MODEL, new Set(['db', 'web'])), [
+      '  db   127.0.0.1:5432',
+      '  web  http://localhost:8080',
+    ])
   })
 })
 
@@ -239,7 +330,13 @@ describe('check, down and wrong use', () => {
   })
 
   it('refuses what it does not know, before Docker is asked', async () => {
-    for (const args of [['stop'], ['down', '--volumes'], ['up', '--confirm', 'shop'], ['up', '--profile'], ['reset', '--confirm', '--yes']]) {
+    for (const args of [
+      ['stop'],
+      ['down', '--volumes'],
+      ['up', '--confirm', 'shop'],
+      ['up', '--profile'],
+      ['reset', '--confirm', '--yes'],
+    ]) {
       const it = docker()
       assert.equal((await ask(args, repo(), it)).code, 2, args.join(' '))
       assert.deepEqual(it.calls, [])
@@ -286,6 +383,8 @@ describe('reset', () => {
   it('asks Docker only for the volumes with this project’s mark', async () => {
     const it = docker({ volumes: [OWN] })
     await ask(['reset'], repo(), it)
-    assert.ok(it.calls.some((line) => line.startsWith('docker volume ls --filter label=com.docker.compose.project=shop ')))
+    assert.ok(
+      it.calls.some((line) => line.startsWith('docker volume ls --filter label=com.docker.compose.project=shop ')),
+    )
   })
 })

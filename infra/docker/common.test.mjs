@@ -15,13 +15,22 @@ describe('settings', () => {
   const file = join(root, 'secret')
 
   it('come from the environment, then a mounted file, then .env, then the default', () => {
-    const { get } = settingsOf({ root, env: { BOTH: 'from the environment', BOTH_FILE: file, WRITTEN_FILE: file, EMPTY: '' } })
-    assert.deepEqual([get('BOTH'), get('WRITTEN'), get('EMPTY', 'default'), get('NONE')], ['from the environment', 'from the file', 'default', ''])
+    const { get } = settingsOf({
+      root,
+      env: { BOTH: 'from the environment', BOTH_FILE: file, WRITTEN_FILE: file, EMPTY: '' },
+    })
+    assert.deepEqual(
+      [get('BOTH'), get('WRITTEN'), get('EMPTY', 'default'), get('NONE')],
+      ['from the environment', 'from the file', 'default', ''],
+    )
     assert.equal(settingsOf({ root, env: {} }).get('WRITTEN'), 'from .env')
   })
 
   it('refuse a file that cannot be read, instead of going on without the secret', () => {
-    assert.throws(() => settingsOf({ root, env: { KEY_FILE: join(root, 'none') } }).get('KEY', 'default'), /KEY_FILE names a file that cannot be read \(ENOENT\)/)
+    assert.throws(
+      () => settingsOf({ root, env: { KEY_FILE: join(root, 'none') } }).get('KEY', 'default'),
+      /KEY_FILE names a file that cannot be read \(ENOENT\)/,
+    )
   })
 
   it('take a secret out of a text wherever it stands', () => {
@@ -33,8 +42,12 @@ describe('settings', () => {
 
 describe('a program', () => {
   it('gets its input, and gives its words and its status', async () => {
-    const code = "process.stdin.on('data', (text) => { console.log(`${text} ${process.env.MORE}`); console.error('a word'); process.exitCode = 3 })"
-    const end = await finish(startProgram(process.execPath, ['-e', code], { env: { MORE: 'more' }, cwd: root }), 'input')
+    const code =
+      "process.stdin.on('data', (text) => { console.log(`${text} ${process.env.MORE}`); console.error('a word'); process.exitCode = 3 })"
+    const end = await finish(
+      startProgram(process.execPath, ['-e', code], { env: { MORE: 'more' }, cwd: root }),
+      'input',
+    )
     assert.deepEqual([end.status, end.stdout], [3, 'input more'])
     assert.equal(complaint(end), 'a word (exit 3)')
   })
@@ -47,5 +60,8 @@ describe('a program', () => {
 })
 
 it('refuses an option it does not know as a wrong use', () => {
-  assert.throws(() => optionsOf(['--tset'], { test: { type: 'boolean' } }), (error) => error.code === 2 && /'--tset'.*see --help/.test(error.message))
+  assert.throws(
+    () => optionsOf(['--tset'], { test: { type: 'boolean' } }),
+    (error) => error.code === 2 && /'--tset'.*see --help/.test(error.message),
+  )
 })

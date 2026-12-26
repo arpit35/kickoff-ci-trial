@@ -84,7 +84,8 @@ export function merge(current, examples, random = () => randomBytes(32).toString
 }
 
 /** Whether git would commit .env. A folder without git has nothing to commit to. */
-const committable = (root) => spawnSync('git', ['check-ignore', '-q', '.env'], { cwd: root, windowsHide: true }).status === 1
+const committable = (root) =>
+  spawnSync('git', ['check-ignore', '-q', '.env'], { cwd: root, windowsHide: true }).status === 1
 
 export function main(root = ROOT) {
   const examples = examplesOf(root)
@@ -98,11 +99,16 @@ export function main(root = ROOT) {
   }
   const path = join(root, '.env')
   if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink()) {
-    console.error('init-env: .env is a link, and its target may belong to something else; put a file of its own there first')
+    console.error(
+      'init-env: .env is a link, and its target may belong to something else; put a file of its own there first',
+    )
     return 2
   }
   const before = existsSync(path) ? readFileSync(path, 'utf8') : ''
-  const { text, added, secrets } = merge(before, examples.map((file) => readFileSync(file, 'utf8')))
+  const { text, added, secrets } = merge(
+    before,
+    examples.map((file) => readFileSync(file, 'utf8')),
+  )
   if (!added.length && !secrets.length) {
     console.log('init-env: .env has every variable already')
     return 0
@@ -118,7 +124,9 @@ export function main(root = ROOT) {
 
 /** Whether the script at `url` is the one that was started, also through a linked folder. */
 export const isMain = (url) =>
-  Boolean(process.argv[1]) && existsSync(process.argv[1]) && realpathSync.native(process.argv[1]) === realpathSync.native(fileURLToPath(url))
+  Boolean(process.argv[1]) &&
+  existsSync(process.argv[1]) &&
+  realpathSync.native(process.argv[1]) === realpathSync.native(fileURLToPath(url))
 
 if (isMain(import.meta.url)) {
   const args = process.argv.slice(2)

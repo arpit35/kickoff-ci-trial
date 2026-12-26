@@ -10,14 +10,14 @@ The commands are for the local stack. For a server of your own choose its Docker
 
 **Before you look for the cause:** did it begin with a release? Then go back first: `docs/runbooks/release.md`, "Going back". Working again matters more than knowing why, and the logs stay.
 
-| Part | What people notice when it is gone | Its own state |
-|---|---|---|
-| `web` | The page does not open | `docker compose logs --tail 50 web` |
-| `api` | The page opens, and everything in it fails | `docker compose logs --tail 50 api` |
-| `postgres` | The same, and nobody can sign in | [database.md](database.md) |
-| `valkey` | Later things do not happen: emails, imports, other jobs. Limits do not count | [database.md](database.md#cachememoryhigh) |
-| `storage` | Files cannot be opened or sent | `docker compose logs --tail 50 storage`; elsewhere the provider's status page |
-| `keycloak` | Whoever is signed in goes on for some minutes; nobody else gets in | `docs/runbooks/sign-in-failures.md` |
+| Part       | What people notice when it is gone                                           | Its own state                                                                 |
+| ---------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `web`      | The page does not open                                                       | `docker compose logs --tail 50 web`                                           |
+| `api`      | The page opens, and everything in it fails                                   | `docker compose logs --tail 50 api`                                           |
+| `postgres` | The same, and nobody can sign in                                             | [database.md](database.md)                                                    |
+| `valkey`   | Later things do not happen: emails, imports, other jobs. Limits do not count | [database.md](database.md#cachememoryhigh)                                    |
+| `storage`  | Files cannot be opened or sent                                               | `docker compose logs --tail 50 storage`; elsewhere the provider's status page |
+| `keycloak` | Whoever is signed in goes on for some minutes; nobody else gets in           | `docs/runbooks/sign-in-failures.md`                                           |
 
 ## ServiceDown
 
@@ -27,7 +27,7 @@ The commands are for the local stack. For a server of your own choose its Docker
 
 ### First checks
 
-1. `docker compose --profile '*' ps --all`. *Restarting* or *Exited*: it dies at the start, look at its last lines (`docker compose logs --tail 50 <service>`). *Up (unhealthy)*: it runs and waits for something it needs. *Up (healthy)*: it works, and only the way from
+1. `docker compose --profile '*' ps --all`. _Restarting_ or _Exited_: it dies at the start, look at its last lines (`docker compose logs --tail 50 <service>`). _Up (unhealthy)_: it runs and waits for something it needs. _Up (healthy)_: it works, and only the way from
    the collector to it is broken.
 2. Exit code 137 there means that it reached its memory limit: `docker inspect --format '{{.State.OOMKilled}}' <container>` says `true`.
 3. More than one part? Then it is what they share: the disk (`df -h`), the machine's memory (`free -h`), the network, or Postgres.
@@ -92,7 +92,7 @@ The share is below the limit again. An error that people could cause themselves 
 ### First checks
 
 1. `docker compose --profile observability ps --all`: do `alloy` and `prometheus` run? In production: does the store's status page say something?
-2. `docker compose logs --tail 50 alloy`. *401* or *403*: the key of the store has ended. *429*: more data than the plan allows. *no such host*, *timeout*: the network. An error with a file and a line: somebody changed a file in `alloy/`.
+2. `docker compose logs --tail 50 alloy`. _401_ or _403_: the key of the store has ended. _429_: more data than the plan allows. _no such host_, _timeout_: the network. An error with a file and a line: somebody changed a file in `alloy/`.
 
 ### What to do
 

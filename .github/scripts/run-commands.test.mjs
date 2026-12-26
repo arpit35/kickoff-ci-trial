@@ -13,7 +13,10 @@ const skip = process.platform === 'win32' && 'needs the bash of the runner'
 describe('the commands of a step', { skip }, () => {
   const run = (mode, commands, env = {}) => {
     // By its full path, because one test takes the PATH away.
-    const { status, stdout } = spawnSync('/bin/bash', [script, mode], { encoding: 'utf8', env: { ...process.env, COMMANDS: commands, ...env } })
+    const { status, stdout } = spawnSync('/bin/bash', [script, mode], {
+      encoding: 'utf8',
+      env: { ...process.env, COMMANDS: commands, ...env },
+    })
     return [status, stdout.split('\n').filter((line) => line && !/^::(end)?group::/.test(line))]
   }
 
@@ -31,22 +34,29 @@ describe('the commands of a step', { skip }, () => {
   })
 
   it('never pass when none ran: an empty check, a broken list, a runner without jq', () => {
-    for (const [commands, env] of [['[]'], ['nonsense'], ['["true"]', { PATH: '/nowhere' }]]) assert.notEqual(run('all', commands, env)[0], 0)
+    for (const [commands, env] of [['[]'], ['nonsense'], ['["true"]', { PATH: '/nowhere' }]])
+      assert.notEqual(run('all', commands, env)[0], 0)
   })
 })
 
 describe("this repository's workflows", () => {
   const steps = Object.entries(ownWorkflows()).flatMap(([file, text]) =>
-    Object.values(parseYaml(text).jobs).flatMap((job) => (job.steps ?? []).map((step) => ({ at: `${file}: ${step.name}`, ...step }))),
+    Object.values(parseYaml(text).jobs).flatMap((job) =>
+      (job.steps ?? []).map((step) => ({ at: `${file}: ${step.name}`, ...step })),
+    ),
   )
 
   it('hide no exit code: what fails inside `< <(…)` is not seen by the shell', () => {
-    assert.deepEqual(steps.filter((step) => /<\s*<\(/.test(step.run ?? '')).map((step) => step.at), [])
+    assert.deepEqual(
+      steps.filter((step) => /<\s*<\(/.test(step.run ?? '')).map((step) => step.at),
+      [],
+    )
   })
 
   it('leave every list of commands to the script', () => {
     const lists = steps.filter((step) => step.env?.COMMANDS)
     assert.notEqual(lists.length, 0)
-    for (const { at, run } of lists) assert.match(run, /^bash "\$GITHUB_WORKSPACE\/\.github\/scripts\/run-commands\.sh" (all|each)$/, at)
+    for (const { at, run } of lists)
+      assert.match(run, /^bash "\$GITHUB_WORKSPACE\/\.github\/scripts\/run-commands\.sh" (all|each)$/, at)
   })
 })

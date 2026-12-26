@@ -14,8 +14,10 @@ const ATTEMPTS = 3
 
 const sha256 = (data) => createHash('sha256').update(data).digest('hex')
 const hmac = (key, data) => createHmac('sha256', key).update(data).digest()
-const encode = (text) => encodeURIComponent(text).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)
-const element = (xml, name) => new RegExp(`<${name}>([^<]*)</${name}>`).exec(xml)?.[1].replaceAll('&quot;', '"').replaceAll('&amp;', '&')
+const encode = (text) =>
+  encodeURIComponent(text).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)
+const element = (xml, name) =>
+  new RegExp(`<${name}>([^<]*)</${name}>`).exec(xml)?.[1].replaceAll('&quot;', '"').replaceAll('&amp;', '&')
 
 /** The headers of a request with its signature (AWS Signature Version 4). */
 export function sign({ method, url, headers = {}, body = '', region, accessKeyId, secretAccessKey, now }) {
@@ -23,21 +25,42 @@ export function sign({ method, url, headers = {}, body = '', region, accessKeyId
   const scope = `${time.slice(0, 8)}/${region}/s3/aws4_request`
   const all = { ...headers, host: url.host, 'x-amz-content-sha256': sha256(body), 'x-amz-date': time }
   const names = Object.keys(all).sort()
-  const query = [...url.searchParams].map(([name, value]) => `${encode(name)}=${encode(value)}`).sort().join('&')
-  const lines = [method, url.pathname, query, ...names.map((name) => `${name}:${all[name]}`), '', names.join(';'), all['x-amz-content-sha256']]
+  const query = [...url.searchParams]
+    .map(([name, value]) => `${encode(name)}=${encode(value)}`)
+    .sort()
+    .join('&')
+  const lines = [
+    method,
+    url.pathname,
+    query,
+    ...names.map((name) => `${name}:${all[name]}`),
+    '',
+    names.join(';'),
+    all['x-amz-content-sha256'],
+  ]
   const key = scope.split('/').reduce(hmac, `AWS4${secretAccessKey}`)
-  const signature = createHmac('sha256', key).update(['AWS4-HMAC-SHA256', time, scope, sha256(lines.join('\n'))].join('\n')).digest('hex')
+  const signature = createHmac('sha256', key)
+    .update(['AWS4-HMAC-SHA256', time, scope, sha256(lines.join('\n'))].join('\n'))
+    .digest('hex')
   // fetch writes the host itself.
   const { host: _, ...sent } = all
-  return { ...sent, authorization: `AWS4-HMAC-SHA256 Credential=${accessKeyId}/${scope}, SignedHeaders=${names.join(';')}, Signature=${signature}` }
+  return {
+    ...sent,
+    authorization: `AWS4-HMAC-SHA256 Credential=${accessKeyId}/${scope}, SignedHeaders=${names.join(';')}, Signature=${signature}`,
+  }
 }
 
 /**
  * The bucket `name` at `endpoint`. The name comes behind the address (https://s3.example.com/<name>), or where the
  * address says {bucket} (https://{bucket}.s3.example.com).
  */
-export function openBucket({ endpoint, name, ...credentials }, { ask = fetch, now = () => new Date(), wait = pause, part = PART } = {}) {
-  const base = endpoint.includes('{bucket}') ? endpoint.replace('{bucket}', name) : `${endpoint.replace(/\/$/, '')}/${name}`
+export function openBucket(
+  { endpoint, name, ...credentials },
+  { ask = fetch, now = () => new Date(), wait = pause, part = PART } = {},
+) {
+  const base = endpoint.includes('{bucket}')
+    ? endpoint.replace('{bucket}', name)
+    : `${endpoint.replace(/\/$/, '')}/${name}`
 
   async function call(what, method, key, { query = {}, body, once = false, stream = false } = {}) {
     const url = new URL(key ? `${base}/${key}` : base)
@@ -47,7 +70,12 @@ export function openBucket({ endpoint, name, ...credentials }, { ask = fetch, no
       let status = 0
       try {
         const headers = sign({ method, url, body, now: now(), ...credentials })
-        const answer = await ask(url, { method, headers, body, signal: stream ? undefined : AbortSignal.timeout(TIMEOUT_MS) })
+        const answer = await ask(url, {
+          method,
+          headers,
+          body,
+          signal: stream ? undefined : AbortSignal.timeout(TIMEOUT_MS),
+        })
         if (answer.ok && stream) return answer.body
         const text = await answer.text()
         // A store can begin with "200" and find out later that it cannot finish. The error is then in the text.
@@ -68,10 +96,11 @@ export function openBucket({ endpoint, name, ...credentials }, { ask = fetch, no
     /** Every object: `[{ key, size }]`. */
     async list() {
       const found = []
-      for (let token = ''; token !== undefined; ) {
+      for (let token = ''; token !== undefined;) {
         const query = { 'list-type': '2', ...(token && { 'continuation-token': token }) }
         const { text } = await call(`listing ${name}`, 'GET', '', { query })
-        for (const [, item] of text.matchAll(/<Contents>(.*?)<\/Contents>/gs)) found.push({ key: element(item, 'Key'), size: Number(element(item, 'Size')) })
+        for (const [, item] of text.matchAll(/<Contents>(.*?)<\/Contents>/gs))
+          found.push({ key: element(item, 'Key'), size: Number(element(item, 'Size')) })
         // Some stores send an empty one with the last page.
         token = element(text, 'NextContinuationToken') || undefined
       }
@@ -90,7 +119,10 @@ export function openBucket({ endpoint, name, ...credentials }, { ask = fetch, no
         let size = 0
         for await (const { block } of blocksOf(source, part)) {
           const partNumber = parts.length + 1
-          const { headers } = await call(`writing ${key}, part ${partNumber}`, 'PUT', key, { query: { partNumber, uploadId }, body: block })
+          const { headers } = await call(`writing ${key}, part ${partNumber}`, 'PUT', key, {
+            query: { partNumber, uploadId },
+            body: block,
+          })
           parts.push(`<Part><PartNumber>${partNumber}</PartNumber><ETag>${headers.get('etag')}</ETag></Part>`)
           size += block.length
         }

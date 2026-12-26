@@ -20,8 +20,7 @@ name: ${COMPOSE_PROJECT_NAME:-tidepool}
 include:
   - path: infra/observability/compose.yaml
 
-x-service: &service
-  # CI sets on-failure:3, so that a container that cannot start gives up instead of starting for ever.
+x-service: &service # CI sets on-failure:3, so that a container that cannot start gives up instead of starting for ever.
   restart: ${STACK_RESTART:-unless-stopped}
   # A small first process that passes signals on and clears up after health checks.
   init: true

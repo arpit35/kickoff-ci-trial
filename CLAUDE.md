@@ -55,13 +55,13 @@ The product is built as **slices**: groups of closely related features that one 
 **milestone** is a set of slices after which a user can do something new, end to end. A **release** ends in a gate that the owner signs.
 [`research/plan/delivery-process.md`](research/plan/delivery-process.md) has the whole process; this is the short form.
 
-| Role | Does | Never |
-|---|---|---|
-| Coordinator, the main session | Schedules, writes briefs, starts agents, keeps the ledger, commits, talks to the owner | Builds or validates a slice, passes a gate, commits half-written work |
-| `slice-implementer`, one a slice | Builds exactly the brief's scope with its tests; writes the implementation report | Works outside its write set without saying so, adds an unapproved dependency |
-| `slice-validator`, another session | Distrusts the report, checks every criterion once, fixes what it finds, runs the slice's check | Weakens a test to get green, passes a box that is not met |
-| `milestone-tester` | Runs the milestone's scenarios and every suite once, fixes what it finds, collects the evidence | Accepts a changed baseline without looking at it, runs a second round |
-| The owner | Direction, accounts, money, gates; may override any decision | |
+| Role                               | Does                                                                                            | Never                                                                        |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Coordinator, the main session      | Schedules, writes briefs, starts agents, keeps the ledger, commits, talks to the owner          | Builds or validates a slice, passes a gate, commits half-written work        |
+| `slice-implementer`, one a slice   | Builds exactly the brief's scope with its tests; writes the implementation report               | Works outside its write set without saying so, adds an unapproved dependency |
+| `slice-validator`, another session | Distrusts the report, checks every criterion once, fixes what it finds, runs the slice's check  | Weakens a test to get green, passes a box that is not met                    |
+| `milestone-tester`                 | Runs the milestone's scenarios and every suite once, fixes what it finds, collects the evidence | Accepts a changed baseline without looking at it, runs a second round        |
+| The owner                          | Direction, accounts, money, gates; may override any decision                                    |                                                                              |
 
 The definitions are in [`.claude/agents/`](.claude/agents/). They set no model or effort: agents inherit the session's.
 
@@ -106,12 +106,12 @@ the owner overrides it. An architectural choice also gets a record in `docs/adr/
 **Approved dependencies.** Agents may add these without asking, at a pinned version, named with the reason in their report. Anything
 else needs the owner's yes by name, because each one is code, licence and attack surface that has to be maintained.
 
-| Group | Approved |
-|---|---|
-| Web app | those of `frontend/package.json` |
-| API | those of the `pyproject.toml` files in `backend/` |
-| Services and images | those of `compose.yaml` and `infra/` |
-| Not approved, considered | nothing yet |
+| Group                    | Approved                                          |
+| ------------------------ | ------------------------------------------------- |
+| Web app                  | those of `frontend/package.json`                  |
+| API                      | those of the `pyproject.toml` files in `backend/` |
+| Services and images      | those of `compose.yaml` and `infra/`              |
+| Not approved, considered | nothing yet                                       |
 
 ## Definition of done
 
@@ -134,15 +134,15 @@ The validator checks each box; the full list is section 6 of [`delivery-process.
 Every feature and every bug fix ships with its tests, in the same slice. For a bug, write the failing test first: it proves the
 bug was there and keeps it away. The tier follows from what changed:
 
-| What changed | Tier | Where |
-|---|---|---|
-| Logic without I/O | unit | `frontend/tests/unit/`, `backend/tests/unit/` |
-| The shape of an answer, a file format, a command's output, a public function | contract | `backend/tests/contract/` |
-| A whole flow, as a user goes through it | end to end | `frontend/e2e/` |
-| A milestone's scenarios | milestone | `frontend/e2e/milestones/` |
-| Code that talks to the database | integration | `backend/tests/integration/` |
-| How a part of the app renders | component | `frontend/tests/component/` |
-| A signature element | visual | `frontend/e2e/*.visual.spec.ts` |
+| What changed                                                                 | Tier        | Where                                         |
+| ---------------------------------------------------------------------------- | ----------- | --------------------------------------------- |
+| Logic without I/O                                                            | unit        | `frontend/tests/unit/`, `backend/tests/unit/` |
+| The shape of an answer, a file format, a command's output, a public function | contract    | `backend/tests/contract/`                     |
+| A whole flow, as a user goes through it                                      | end to end  | `frontend/e2e/`                               |
+| A milestone's scenarios                                                      | milestone   | `frontend/e2e/milestones/`                    |
+| Code that talks to the database                                              | integration | `backend/tests/integration/`                  |
+| How a part of the app renders                                                | component   | `frontend/tests/component/`                   |
+| A signature element                                                          | visual      | `frontend/e2e/*.visual.spec.ts`               |
 
 - Name the behaviour, not the function. Assert what the user or the caller gets, not how it is made.
 - Comment why when a test holds a real constraint, or the next person deletes it.
@@ -155,11 +155,11 @@ bug was there and keeps it away. The tier follows from what changed:
 **A slice tests what it changed; the milestone tests everything.** Running every suite in every slice is slow and finds little that the milestone does not find.
 One tool runs the checks, prints one JSON line per step and keeps the logs in `research/delivery/logs/` ([how it works](research/delivery/tools/README.md)):
 
-| Who | When | Command after `node research/delivery/tools/verify.mjs` | What it runs |
-|---|---|---|---|
-| Implementer | once, when the slice is built | `--slice S-NNN --own --tests <files>` | Its new and changed tests, repeated; the guard tests; static checks on what changed; the build; the secret scan |
-| Validator | once, after reviewing and fixing | `--slice S-NNN --check --specs <files>` | The tests related to the changed files, with coverage; the end-to-end tests of the slice and of the code that uses it; static and security checks. Shared code adds the main flows |
-| Milestone tester | one pass | `--slice M0 --full`, then the milestone's `matrix` | Everything: all suites, every environment in the matrix, all scanners |
+| Who              | When                             | Command after `node research/delivery/tools/verify.mjs` | What it runs                                                                                                                                                                       |
+| ---------------- | -------------------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Implementer      | once, when the slice is built    | `--slice S-NNN --own --tests <files>`                   | Its new and changed tests, repeated; the guard tests; static checks on what changed; the build; the secret scan                                                                    |
+| Validator        | once, after reviewing and fixing | `--slice S-NNN --check --specs <files>`                 | The tests related to the changed files, with coverage; the end-to-end tests of the slice and of the code that uses it; static and security checks. Shared code adds the main flows |
+| Milestone tester | one pass                         | `--slice M0 --full`, then the milestone's `matrix`      | Everything: all suites, every environment in the matrix, all scanners                                                                                                              |
 
 - After a fix, read every failure first, fix them together, then add `--after-fix`: it runs what failed and what the fix touches. A run counts when its last line says `"final":true`.
 - A run that stopped partway is finished with `--resume`, never started again. Heavy commands take the machine lock, so two agents do not disturb each other.
@@ -167,11 +167,12 @@ One tool runs the checks, prints one JSON line per step and keeps the logs in `r
 
 By hand, the same checks are:
 
-```bash
+````bash
 ```bash
 cd frontend && pnpm install --frozen-lockfile && pnpm test:all
 cd backend && uv sync --frozen && uv run ruff check && uv run ruff format --check && uv run pyright && uv run pytest
-```
+````
+
 ```
 
 When plan files changed, run `node research/plan/build-roadmap.mjs --strict`. When records changed, run `node research/delivery/tools/check-records.mjs`.
@@ -204,3 +205,4 @@ When plan files changed, run `node research/plan/build-roadmap.mjs --strict`. Wh
 - Don't accept a changed baseline without looking at the difference.
 - Don't mock away the thing under test to avoid the tier that would test it.
 - Don't read, print or copy a secret or a `.env` file into a report, a log or a prompt.
+```

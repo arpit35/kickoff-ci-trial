@@ -8,7 +8,10 @@ import { main } from './restore.mjs'
 import { playDocker, playStore, runIn, SECRETS } from './testing.mjs'
 
 const QUESTION = 'select version_num from alembic_version'
-const contents = (change = {}) => ({ tables: { 'public.items': 3, 'public.alembic_version': 1, ...change.tables }, answers: { [QUESTION]: 'hash-1', ...change.answers } })
+const contents = (change = {}) => ({
+  tables: { 'public.items': 3, 'public.alembic_version': 1, ...change.tables },
+  answers: { [QUESTION]: 'hash-1', ...change.answers },
+})
 const empty = () => ({ app: { tables: {} } })
 /** A store with one copy in it, made by the real script. */
 async function withCopy() {
@@ -17,9 +20,18 @@ async function withCopy() {
   assert.equal(code, 0, said)
   return store
 }
-const run = async (argv, { store, docker = playDocker({ databases: empty(), after: { app: contents() } }), ...more } = {}) => ({
+const run = async (
+  argv,
+  { store, docker = playDocker({ databases: empty(), after: { app: contents() } }), ...more } = {},
+) => ({
   docker,
-  ...(await runIn(main, argv, { store: store ?? (await withCopy()), docker, root: join(ROOT, 'nowhere'), now: () => new Date('2026-05-20T09:00:00Z'), ...more })),
+  ...(await runIn(main, argv, {
+    store: store ?? (await withCopy()),
+    docker,
+    root: join(ROOT, 'nowhere'),
+    now: () => new Date('2026-05-20T09:00:00Z'),
+    ...more,
+  })),
 })
 const DUMP = '2026-05-20T02-00-00Z/app.dump'
 
@@ -42,7 +54,9 @@ describe('the restore test', () => {
       [{ ...contents(), tables: { 'public.alembic_version': 1 } }, /public\.items had 3 rows and has no table/],
       [contents({ answers: { [QUESTION]: 'hash-2' } }), /another answer to: select version_num/],
     ]) {
-      const { code, said, docker } = await run(['--test'], { docker: playDocker({ databases: empty(), after: { app: after } }) })
+      const { code, said, docker } = await run(['--test'], {
+        docker: playDocker({ databases: empty(), after: { app: after } }),
+      })
       assert.equal(code, 1)
       assert.match(said, words)
       assert.match(said, /\| failed \|/)
@@ -90,14 +104,17 @@ describe('a restore into a new server', () => {
   it('writes to the service of the stack, or to the server that is named', async () => {
     const here = await run(['--into-new-server'])
     assert.equal(here.code, 0, here.said)
-    for (const { line } of here.docker.calls) assert.match(line, /^docker compose exec -T --env PGUSER=postgres postgres /)
+    for (const { line } of here.docker.calls)
+      assert.match(line, /^docker compose exec -T --env PGUSER=postgres postgres /)
     const there = await run(['--into-new-server'], { env: { ...SECRETS, BACKUP_DB_HOST: 'new.example.com' } })
     assert.equal(there.code, 0, there.said)
     for (const { line } of there.docker.calls) assert.match(line, / run --rm -T --no-deps pg-client /)
   })
 
   it('refuses a database that holds something, before it writes to any', async () => {
-    const { code, said, docker } = await run(['--into-new-server'], { docker: playDocker({ databases: { app: contents() } }) })
+    const { code, said, docker } = await run(['--into-new-server'], {
+      docker: playDocker({ databases: { app: contents() } }),
+    })
     assert.equal(code, 1)
     assert.match(said, /the database app is not empty \(it has public\.items\), and nothing is ever restored over data/)
     assert.deepEqual(docker.restored, {})
@@ -113,7 +130,9 @@ describe('a copy', () => {
   }
 
   it('that was made with another key is refused before anything starts', async () => {
-    const { code, said, docker } = await run(['--test'], { env: { ...SECRETS, BACKUP_ENCRYPTION_KEY: 'cd'.repeat(32) } })
+    const { code, said, docker } = await run(['--test'], {
+      env: { ...SECRETS, BACKUP_ENCRYPTION_KEY: 'cd'.repeat(32) },
+    })
     assert.equal(code, 1)
     assert.match(said, /was made with another key/)
     assert.deepEqual(docker.calls, [])
@@ -123,7 +142,8 @@ describe('a copy', () => {
     const cut = await broken((objects) => objects.set(DUMP, objects.get(DUMP).subarray(0, -4)))
     const changed = await broken((objects) => (objects.get(DUMP)[60] ^= 1))
     const gone = await broken((objects) => objects.delete(DUMP))
-    for (const { code, said } of [cut, changed]) assert.deepEqual([code, /is damaged, cut off/.test(said)], [1, true], said)
+    for (const { code, said } of [cut, changed])
+      assert.deepEqual([code, /is damaged, cut off/.test(said)], [1, true], said)
     assert.deepEqual([gone.code, /NoSuchKey/.test(gone.said)], [1, true], gone.said)
   })
 
@@ -135,5 +155,6 @@ describe('a copy', () => {
 })
 
 it('a restore has to say where to', async () => {
-  for (const argv of [[], ['--test', '--into-new-server'], ['--clean']]) assert.equal((await run(argv)).code, 2, argv.join(' '))
+  for (const argv of [[], ['--test', '--into-new-server'], ['--clean']])
+    assert.equal((await run(argv)).code, 2, argv.join(' '))
 })

@@ -7,17 +7,17 @@ workflow, the definition of done and the commit rules. Paths are relative to `fr
 
 Changing a piece needs an ADR and the owner's yes. The exact versions are in `package.json`; why each was chosen is in the stack's ADR.
 
-| Job | Choice |
-|---|---|
-| Build | Vite, with the React Compiler |
-| Language | TypeScript, as strict as `tsconfig.base.json` says |
-| UI | React, Tailwind CSS (configured in CSS), shadcn/ui on one primitive library, `lucide-react` icons |
-| Routing | React Router, library mode |
-| Data from the server | TanStack Query, with a client generated from the API's OpenAPI document |
-| Shared client state | Zustand |
-| Tests | Vitest and React Testing Library (jsdom), Playwright with axe (browser) |
-| Lint and format | ESLint for this folder, Prettier for the whole repository |
-| Package manager | pnpm, pinned by `packageManager`; Node 26, pinned in `.nvmrc` and `engines` |
+| Job                  | Choice                                                                                            |
+| -------------------- | ------------------------------------------------------------------------------------------------- |
+| Build                | Vite, with the React Compiler                                                                     |
+| Language             | TypeScript, as strict as `tsconfig.base.json` says                                                |
+| UI                   | React, Tailwind CSS (configured in CSS), shadcn/ui on one primitive library, `lucide-react` icons |
+| Routing              | React Router, library mode                                                                        |
+| Data from the server | TanStack Query, with a client generated from the API's OpenAPI document                           |
+| Shared client state  | Zustand                                                                                           |
+| Tests                | Vitest and React Testing Library (jsdom), Playwright with axe (browser)                           |
+| Lint and format      | ESLint for this folder, Prettier for the whole repository                                         |
+| Package manager      | pnpm, pinned by `packageManager`; Node 26, pinned in `.nvmrc` and `engines`                       |
 
 Left out so far, because nothing needs it yet: the React Compiler, TanStack Query, Zustand, icons.
 
@@ -59,12 +59,12 @@ Feature first: a feature owns its components, state, types and helpers, so that 
 
 ## State
 
-| Kind | Where |
-|---|---|
-| Data from the server | TanStack Query. Hooks live beside their feature; keys come from a factory (`['items', 'list', filters]`) |
-| Shared client state | A Zustand store in the feature that owns it |
-| The state of one component | `useState` |
-| What a link should bring back: filters, tabs, selection | The URL |
+| Kind                                                    | Where                                                                                                    |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Data from the server                                    | TanStack Query. Hooks live beside their feature; keys come from a factory (`['items', 'list', filters]`) |
+| Shared client state                                     | A Zustand store in the feature that owns it                                                              |
+| The state of one component                              | `useState`                                                                                               |
+| What a link should bring back: filters, tabs, selection | The URL                                                                                                  |
 
 - Never copy server data into a store. Two copies of one truth disagree sooner or later.
 - Persist only what must survive a reload, by an explicit list of fields, with a version and a migration. Never tokens or personal data. One stored copy of each old version stays in the tests, and a test opens it.
@@ -100,14 +100,14 @@ Feature first: a feature owns its components, state, types and helpers, so that 
 
 ## Testing
 
-| What changed | Where |
-|---|---|
-| Stores, pure functions, mapping | `tests/unit/` |
-| What a component renders, its props, its interaction | `tests/component/` |
-| Anything that needs real layout (canvas, drag, virtual list, scroll) or crosses screens | `e2e/<area>*.spec.ts` |
-| A new interactive control or dialog | the same spec of its area, with axe through `e2e/helpers/axe.ts`. One file with the accessibility of all screens grows until every slice waits for it |
-| A new screen | `e2e/screens.ts`, which the layout, accessibility and header checks go through |
-| A deliberate change of a signature element | `e2e/*.visual.spec.ts` |
+| What changed                                                                            | Where                                                                                                                                                 |
+| --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Stores, pure functions, mapping                                                         | `tests/unit/`                                                                                                                                         |
+| What a component renders, its props, its interaction                                    | `tests/component/`                                                                                                                                    |
+| Anything that needs real layout (canvas, drag, virtual list, scroll) or crosses screens | `e2e/<area>*.spec.ts`                                                                                                                                 |
+| A new interactive control or dialog                                                     | the same spec of its area, with axe through `e2e/helpers/axe.ts`. One file with the accessibility of all screens grows until every slice waits for it |
+| A new screen                                                                            | `e2e/screens.ts`, which the layout, accessibility and header checks go through                                                                        |
+| A deliberate change of a signature element                                              | `e2e/*.visual.spec.ts`                                                                                                                                |
 
 - Find things as a user does: `getByRole`, `getByLabelText`. Set state up through a store or storage, not by clicking, unless the clicking is the subject.
 - jsdom has no layout. Do not mock measurements to force a layout test into it; write it in `e2e/`.

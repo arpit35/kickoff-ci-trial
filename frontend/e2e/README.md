@@ -7,12 +7,12 @@ They open the built app, never the dev server, in each browser at each size of `
 It is the one list of the app's screens. These specs go through it, so a new screen gets their checks with one entry. Until the list is filled in they fail and say so, and
 `tests/guards/e2e-screens.test.ts` fails when an address in `src/lib/routes.ts` is missing from it.
 
-| File | What it holds the screens to | Runs at |
-|---|---|---|
-| `layout.spec.ts` | nothing is cut off, covered, too small or too wide; again at 320 px and with text at 200% | every size |
-| `a11y.spec.ts` | axe; on the first screen also Tab, a visible focus, forced colours and less motion | axe at every size, the rest at the full ones |
-| `security-headers.spec.ts` | the headers are there, and a planted script does not run | the full sizes |
-| `planted.spec.ts` | not the screens, but the checks above: one planted fault for each, and a page of false alarms | the full sizes |
+| File                       | What it holds the screens to                                                                  | Runs at                                      |
+| -------------------------- | --------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `layout.spec.ts`           | nothing is cut off, covered, too small or too wide; again at 320 px and with text at 200%     | every size                                   |
+| `a11y.spec.ts`             | axe; on the first screen also Tab, a visible focus, forced colours and less motion            | axe at every size, the rest at the full ones |
+| `security-headers.spec.ts` | the headers are there, and a planted script does not run                                      | the full sizes                               |
+| `planted.spec.ts`          | not the screens, but the checks above: one planted fault for each, and a page of false alarms | the full sizes                               |
 
 What a screen opens later (a dialog, a menu, a full list, an error) belongs into the spec of its area, with the same helpers:
 
@@ -28,14 +28,14 @@ Tag such a test `@sizes`, or it runs at the full sizes only. The layout check mo
 
 It measures the page as the browser has drawn it. A picture says that something changed; this says what is wrong, on a page that nobody has looked at yet.
 
-| Rule | A fault is | Mend it with |
-|---|---|---|
-| `text-cut` | words cut by an edge or running out of their button; "…" without a title, a name or a tooltip that gives the whole | wrapping, `min-width: 0`, a title |
-| `covered` | something lies over a control, or it takes the focus where nobody sees it | order, `inert` for what is closed |
-| `overlap` | one control lies over another | a gap; for a larger target padding, not a layer over the neighbour |
-| `sideways-scroll` | the page itself scrolls sideways, if only by one pixel | a scroller round the wide part |
-| `target-size` | a press reaches less than 24 px, or 44 px where people use fingers | padding, or a pseudo-element |
-| `focus-ring` | an edge cuts the ring | an inner gap, or a ring that is drawn inside |
+| Rule              | A fault is                                                                                                         | Mend it with                                                       |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| `text-cut`        | words cut by an edge or running out of their button; "…" without a title, a name or a tooltip that gives the whole | wrapping, `min-width: 0`, a title                                  |
+| `covered`         | something lies over a control, or it takes the focus where nobody sees it                                          | order, `inert` for what is closed                                  |
+| `overlap`         | one control lies over another                                                                                      | a gap; for a larger target padding, not a layer over the neighbour |
+| `sideways-scroll` | the page itself scrolls sideways, if only by one pixel                                                             | a scroller round the wide part                                     |
+| `target-size`     | a press reaches less than 24 px, or 44 px where people use fingers                                                 | padding, or a pseudo-element                                       |
+| `focus-ring`      | an edge cuts the ring                                                                                              | an inner gap, or a ring that is drawn inside                       |
 
 - It does not see: the text in a field or its placeholder, words in pictures and on a canvas, what `aria-hidden` covers, the ring of a tab that is not chosen, and frames of other pages. Look at these yourself.
 - 24 px is asked for even where WCAG lets a gap round the target count. A link in a sentence is let be.

@@ -27,13 +27,16 @@ export const seconds = (ms) => `${(ms / 1000).toFixed(1)} s`
 
 /** The Compose text that puts these images in the place of what the file says. JSON is YAML, but for `!reset`. */
 export const override = (next, model) =>
-  ['services:', ...Object.entries(next).flatMap(([service, { ref, labels }]) => [
-    `  ${JSON.stringify(service)}:`,
-    ...(model.services[service].build ? ['    build: !reset null'] : []),
-    `    image: ${JSON.stringify(ref)}`,
-    '    pull_policy: never',
-    `    labels: ${JSON.stringify(labels)}`,
-  ])].join('\n') + '\n'
+  [
+    'services:',
+    ...Object.entries(next).flatMap(([service, { ref, labels }]) => [
+      `  ${JSON.stringify(service)}:`,
+      ...(model.services[service].build ? ['    build: !reset null'] : []),
+      `    image: ${JSON.stringify(ref)}`,
+      '    pull_policy: never',
+      `    labels: ${JSON.stringify(labels)}`,
+    ]),
+  ].join('\n') + '\n'
 
 /** What is wrong with a container, or null while it is well or still starting. */
 export function troubleOf({ service, state, restarts, before = 0 }) {
@@ -65,7 +68,10 @@ export function composeHost({ root, file, run, log, now, sleep }) {
     // One that went away between the two questions is no error; the others are in the answer.
     const out = /no such (object|container)/i.test(seen.err) ? seen.out : answered(seen)
     return JSON.parse(out || '[]').map(({ Id, Image, Config, State, RestartCount }) => ({
-      id: Id, state: State, restarts: RestartCount, service: Config.Labels['com.docker.compose.service'],
+      id: Id,
+      state: State,
+      restarts: RestartCount,
+      service: Config.Labels['com.docker.compose.service'],
       ref: isFixed(Config.Image) ? Config.Image : Image,
       labels: Object.fromEntries(Object.entries(Config.Labels).filter(([name]) => name.startsWith('release.'))),
     }))
@@ -73,11 +79,18 @@ export function composeHost({ root, file, run, log, now, sleep }) {
   const isRunning = ({ state }) => state.Status === 'running'
   const releasedAt = ({ labels }) => labels['release.at'] ?? ''
   /** What runs, the newest release last. After one that was cut off, two versions of a service stand side by side. */
-  const running = (services) => containers(services).filter(isRunning).sort((a, b) => releasedAt(a).localeCompare(releasedAt(b)))
+  const running = (services) =>
+    containers(services)
+      .filter(isRunning)
+      .sort((a, b) => releasedAt(a).localeCompare(releasedAt(b)))
   /** The newest of each service: `{ service: { ref, labels, mixed } }`. */
-  const newest = (found) => Object.fromEntries(found.map(({ service, ref, labels }) => [
-    service, { ref, labels, mixed: found.some((one) => one.service === service && one.ref !== ref) },
-  ]))
+  const newest = (found) =>
+    Object.fromEntries(
+      found.map(({ service, ref, labels }) => [
+        service,
+        { ref, labels, mixed: found.some((one) => one.service === service && one.ref !== ref) },
+      ]),
+    )
   const serving = (services) => newest(running(services))
 
   /** Waits until `find()` shows a healthy container for each service: null, or why that will not happen. */
@@ -95,14 +108,21 @@ export function composeHost({ root, file, run, log, now, sleep }) {
       if (why) return why
       const well = found.filter(({ state }) => state.Health.Status === 'healthy').map(({ service }) => service)
       if (services.every((service) => well.includes(service)) && well.length === found.length) return null
-      if (now() >= until) return lost ?? `${services.filter((service) => !well.includes(service)).join(', ')} not ready after ${seconds(withinMs)}`
+      if (now() >= until)
+        return (
+          lost ??
+          `${services.filter((service) => !well.includes(service)).join(', ')} not ready after ${seconds(withinMs)}`
+        )
       await sleep(1000)
     }
   }
 
   /** Runs the job that changes the database, from the new image: null, or why it failed. */
   function migrate({ service, ref }) {
-    const { ok, out, err } = compose(['run', '--rm', '--no-deps', '--no-TTY', '--interactive=false', service], override({ [service]: { ref, labels: {} } }, model))
+    const { ok, out, err } = compose(
+      ['run', '--rm', '--no-deps', '--no-TTY', '--interactive=false', service],
+      override({ [service]: { ref, labels: {} } }, model),
+    )
     return ok ? null : lastLine(err) || lastLine(out) || 'it said nothing'
   }
 
@@ -112,7 +132,8 @@ export function composeHost({ root, file, run, log, now, sleep }) {
    */
   async function put(next, { withinMs, stopped }) {
     const services = Object.keys(next)
-    const holdsPort = (service) => model.services[service].ports?.some(({ published }) => published) || model.services[service].container_name
+    const holdsPort = (service) =>
+      model.services[service].ports?.some(({ published }) => published) || model.services[service].container_name
     const beside = services.filter((service) => !holdsPort(service))
     const inPlace = services.filter(holdsPort)
     // What a release that was cut off left standing still. Compose would count it, and start it again.
@@ -141,19 +162,24 @@ export function composeHost({ root, file, run, log, now, sleep }) {
       return ok ? null : `Compose could not start it (${lastLine(err)})`
     }
     /** Whether what runs is still what was put here: two releases at once would undo each other in silence. */
-    const taken = (found) => found.find(({ service, labels }) => labels['release.at'] !== next[service].labels['release.at'])
+    const taken = (found) =>
+      found.find(({ service, labels }) => labels['release.at'] !== next[service].labels['release.at'])
     const look = () => {
       const found = [...added(), ...inPlaceNow()]
       const missing = services.find((service) => !found.some((one) => one.service === service))
       if (missing) return `${missing} is gone`
       const other = taken(found)
-      return other ? `something else put another ${other.service} in its place` : (found.map(troubleOf).find(Boolean) ?? null)
+      return other
+        ? `something else put another ${other.service} in its place`
+        : (found.map(troubleOf).find(Boolean) ?? null)
     }
 
     async function start() {
       if (beside.length) {
         const scale = beside.flatMap((service) => ['--scale', `${service}=${twice(service)}`])
-        const failed = up(['--no-recreate', ...scale, ...beside], override(next, model)) ?? (await ready(beside, added, { withinMs, stopped }))
+        const failed =
+          up(['--no-recreate', ...scale, ...beside], override(next, model)) ??
+          (await ready(beside, added, { withinMs, stopped }))
         if (failed) return failed
       }
       if (inPlace.length) {
@@ -168,21 +194,32 @@ export function composeHost({ root, file, run, log, now, sleep }) {
       const until = now() + limit
       if (leaving.length) {
         run('docker', ['start', ...leaving.map(({ id }) => id)])
-        const failed = await ready([...new Set(leaving.map(({ service }) => service))], () => containers(beside).filter(isOld).map(known), { withinMs: until - now() })
+        const failed = await ready(
+          [...new Set(leaving.map(({ service }) => service))],
+          () => containers(beside).filter(isOld).map(known),
+          { withinMs: until - now() },
+        )
         if (failed) return failed
       }
       const mine = [...added(), ...inPlaceNow().filter(({ service }) => !before[service])].map(({ id }) => id)
       if (mine.length) run('docker', ['rm', '--force', ...mine])
-      const untouched = inPlaceNow().filter((one) => isOld(one) && isRunning(one)).map(({ service }) => service)
+      const untouched = inPlaceNow()
+        .filter((one) => isOld(one) && isRunning(one))
+        .map(({ service }) => service)
       const again = inPlace.filter((service) => before[service] && !untouched.includes(service))
       if (!again.length) return null
       const was = Object.fromEntries(again.map((service) => [service, before[service]]))
-      return up(again, override(was, model)) ?? (await ready(again, () => containers(again).map(known), { withinMs: until - now() }))
+      return (
+        up(again, override(was, model)) ??
+        (await ready(again, () => containers(again).map(known), { withinMs: until - now() }))
+      )
     }
 
     /** The way back removes the containers that failed, and their last words with them. */
     const lastWords = () => {
-      for (const { id, service } of [...added(), ...inPlaceNow()].filter(({ state }) => state.Health?.Status !== 'healthy')) {
+      for (const { id, service } of [...added(), ...inPlaceNow()].filter(
+        ({ state }) => state.Health?.Status !== 'healthy',
+      )) {
         const { out, err } = run('docker', ['logs', '--tail', '20', id])
         log(`the last lines of ${service}:\n${`${out}${err}`.trimEnd()}`)
       }
@@ -199,7 +236,9 @@ export function composeHost({ root, file, run, log, now, sleep }) {
     const failed = await start().catch(why)
     if (failed) told(lastWords)
     return {
-      failed, look: () => told(look), back: (limit) => back(limit).catch(why),
+      failed,
+      look: () => told(look),
+      back: (limit) => back(limit).catch(why),
       keep: () => leaving.length && run('docker', ['rm', ...leaving.map(({ id }) => id)]),
     }
   }

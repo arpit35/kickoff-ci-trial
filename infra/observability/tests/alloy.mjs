@@ -11,7 +11,8 @@ function tokensOf(text, file) {
   while (TOKEN.lastIndex < text.length) {
     const at = TOKEN.lastIndex
     const found = TOKEN.exec(text)
-    if (!found) throw new Error(`${file}:${text.slice(0, at).split('\n').length}: cannot read "${text.slice(at, at + 20)}"`)
+    if (!found)
+      throw new Error(`${file}:${text.slice(0, at).split('\n').length}: cannot read "${text.slice(at, at + 20)}"`)
     const [, raw, quoted, number, name, sign] = found
     if (raw !== undefined) tokens.push({ kind: 'text', value: raw })
     else if (quoted !== undefined) tokens.push({ kind: 'text', value: JSON.parse(`"${quoted}"`) })
@@ -109,11 +110,13 @@ export function exportsOf(blocks, env = {}) {
   for (const { label: kind, blocks: parts } of blocks.filter(({ name }) => name === 'declare')) {
     for (const use of blocks.filter(({ name }) => name === kind)) {
       const given = Object.fromEntries(
-        parts.filter(({ name }) => name === 'argument').map(({ label, settings }) => {
-          const from = use.settings[label] ?? settings.default
-          if (!from) throw new Error(`${kind} "${use.label}" does not say ${label}`)
-          return [`argument.${label}.value`, valueOf(from, { env })]
-        }),
+        parts
+          .filter(({ name }) => name === 'argument')
+          .map(({ label, settings }) => {
+            const from = use.settings[label] ?? settings.default
+            if (!from) throw new Error(`${kind} "${use.label}" does not say ${label}`)
+            return [`argument.${label}.value`, valueOf(from, { env })]
+          }),
       )
       for (const { label, settings } of parts.filter(({ name }) => name === 'export')) {
         names[`${kind}.${use.label}.${label}`] = valueOf(settings.value, { names: given, env })
@@ -160,10 +163,18 @@ function argumentsOf(text) {
 /** Go's Expand: `${1}` is the first group, and nothing when that group took no part. */
 const expand = (text, groups) => text.replace(/\$\{(\d+)\}/g, (_, n) => groups[n] ?? '')
 const replaceIn = (value, source, by) =>
-  typeof value === 'string' ? value.replace(regexOf(source, 'g'), (...found) => expand(by, found.filter((each) => typeof each !== 'object'))) : value
+  typeof value === 'string'
+    ? value.replace(regexOf(source, 'g'), (...found) =>
+        expand(
+          by,
+          found.filter((each) => typeof each !== 'object'),
+        ),
+      )
+    : value
 
 /** JSON as Go writes it: it escapes three characters that JavaScript leaves as they are. */
-const jsonOfGo = (value) => JSON.stringify(value)?.replace(/[<>&]/g, (sign) => `\\u00${sign.charCodeAt(0).toString(16)}`)
+const jsonOfGo = (value) =>
+  JSON.stringify(value)?.replace(/[<>&]/g, (sign) => `\\u00${sign.charCodeAt(0).toString(16)}`)
 
 const CONDITIONS = {
   'kind == SPAN_KIND_SERVER': (record) => record.kind === 'server',
@@ -196,14 +207,17 @@ export function runStatements(statements, record) {
       else holder[key] = value.text
     } else if (name === 'delete_key') delete record.attributes[rest[0].text]
     else if (name === 'delete_matching_keys') {
-      for (const each of Object.keys(record.attributes)) if (regexOf(rest[0].text).test(each)) delete record.attributes[each]
+      for (const each of Object.keys(record.attributes))
+        if (regexOf(rest[0].text).test(each)) delete record.attributes[each]
     } else if (name === 'keep_keys') {
-      for (const each of Object.keys(record.attributes)) if (!rest[0].list.includes(each)) delete record.attributes[each]
+      for (const each of Object.keys(record.attributes))
+        if (!rest[0].list.includes(each)) delete record.attributes[each]
     } else if (name === 'replace_pattern') {
       if (holder[key] !== undefined) holder[key] = replaceIn(holder[key], rest[0].text, rest[1].text)
     } else if (name === 'replace_all_patterns') {
       if (rest[0].text !== 'value') throw new Error('replace_all_patterns is used on values only')
-      for (const each of Object.keys(record.attributes)) record.attributes[each] = replaceIn(record.attributes[each], rest[1].text, rest[2].text)
+      for (const each of Object.keys(record.attributes))
+        record.attributes[each] = replaceIn(record.attributes[each], rest[1].text, rest[2].text)
     } else throw new Error(`tests/alloy.mjs does not know the function ${name}`)
   }
   return record
@@ -212,12 +226,16 @@ export function runStatements(statements, record) {
 /** The statements of the transform `clean`: `{ 'span': […] }`, by the signal and what they are about ("trace span"). */
 export function statementsOf(blocks, env = {}) {
   const names = exportsOf(blocks, env)
-  const { blocks: parts } = blocks.find(({ name, label }) => name === 'otelcol.processor.transform' && label === 'clean')
+  const { blocks: parts } = blocks.find(
+    ({ name, label }) => name === 'otelcol.processor.transform' && label === 'clean',
+  )
   return Object.fromEntries(
-    parts.filter(({ name }) => name.endsWith('_statements')).map(({ name, settings }) => [
-      `${name.split('_')[0]} ${settings.context.value}`,
-      valueOf(settings.statements, { names, env }),
-    ]),
+    parts
+      .filter(({ name }) => name.endsWith('_statements'))
+      .map(({ name, settings }) => [
+        `${name.split('_')[0]} ${settings.context.value}`,
+        valueOf(settings.statements, { names, env }),
+      ]),
   )
 }
 

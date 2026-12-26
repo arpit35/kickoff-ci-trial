@@ -58,7 +58,8 @@ export async function capture(fn) {
  */
 const FOLDER = join(ROOT, existsSync(join(ROOT, '.github')) ? '.github' : 'dot-github')
 /** A template's text with something in its placeholders, and without the marks around what only some projects get. */
-const filled = (text, by) => text.replace(/(?<!\$)\{\{[A-Z][A-Z0-9_]*\}\}/g, by).replace(/^\s*<!-- (only: .*|\/only) -->\r?\n/gm, '')
+const filled = (text, by) =>
+  text.replace(/(?<!\$)\{\{[A-Z][A-Z0-9_]*\}\}/g, by).replace(/^\s*<!-- (only: .*|\/only) -->\r?\n/gm, '')
 const readOwn = (path) => filled(readFileSync(path, 'utf8'), 'filled-in')
 
 /** The workflows: `{ 'ci.yml': text }`. */

@@ -26,13 +26,21 @@ async function copyOf(database, { client, bucket, key, id }) {
     const [snapshot] = await session.ask('select pg_export_snapshot()')
     const contents = await contentsOf(session, database)
     if (!Object.keys(contents.tables).length) {
-      throw new Refusal(`the database ${database.name} has no table, so its copy would be worth nothing. Run its migrations first, or take it out of policy.json`)
+      throw new Refusal(
+        `the database ${database.name} has no table, so its copy would be worth nothing. Run its migrations first, or take it out of policy.json`,
+      )
     }
     let dump
     let begin = ''
     /** Runs from the first read on, when the store has said yes. A dump that nobody reads would never end, nor this script. */
     async function* dumped() {
-      dump = client('pg_dump', ['--format=custom', `--snapshot=${snapshot}`, '--lock-wait-timeout=60s', '--no-password', `--dbname=${database.name}`])
+      dump = client('pg_dump', [
+        '--format=custom',
+        `--snapshot=${snapshot}`,
+        '--lock-wait-timeout=60s',
+        '--no-password',
+        `--dbname=${database.name}`,
+      ])
       dump.stdin.end()
       for await (const chunk of dump.stdout) {
         if (begin.length < 5) begin += chunk.subarray(0, 5).toString('latin1')
@@ -73,7 +81,8 @@ export async function main(argv, options = {}) {
 
     const started = now()
     const id = idOf(started)
-    if (before.some((copy) => copy.id === id)) throw new Refusal(`there is a copy ${id} already, and none is ever written over`)
+    if (before.some((copy) => copy.id === id))
+      throw new Refusal(`there is a copy ${id} already, and none is ever written over`)
     const client = pgClient(all)
     const databases = []
     for (const database of policy.databases) {
@@ -89,7 +98,8 @@ export async function main(argv, options = {}) {
     const old = outdated(copiesIn(await bucket.list()), policy.keep, now())
     for (const copy of old) {
       // The manifest first: a copy that is half deleted must not look whole.
-      for (const name of copy.keys.sort((a, b) => (b === manifestOf(copy.id)) - (a === manifestOf(copy.id)))) await bucket.remove(name)
+      for (const name of copy.keys.sort((a, b) => (b === manifestOf(copy.id)) - (a === manifestOf(copy.id))))
+        await bucket.remove(name)
     }
     if (old.length) log(`backup: ${old.length} copies had their time and are deleted`)
     return 0

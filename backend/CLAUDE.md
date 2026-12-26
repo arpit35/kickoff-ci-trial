@@ -7,16 +7,16 @@ the commit rules. Paths are relative to `backend/` unless they start at the repo
 
 Changing a piece needs an ADR and the owner's yes. The exact versions are in `uv.lock`; why each was chosen is in the stack's ADR.
 
-| Job | Choice |
-|---|---|
-| Language and packages | Python 3.14, one uv workspace, `uv.lock` committed, installed with `uv sync --frozen` |
-| API | FastAPI, Pydantic, Uvicorn |
-| Database | Postgres, SQLAlchemy (async), Alembic |
-| Queue, cache, limits | Valkey, through the Redis protocol; Taskiq for jobs |
-| Files | S3-compatible storage behind an `ObjectStore` port |
-| Sign-in | OpenID Connect (Keycloak on the local stack); PyJWT checks the tokens |
-| Telemetry | OpenTelemetry SDK, sent over OTLP |
-| Checks | Ruff (lint and format), pyright in strict mode, pytest with coverage. Each has its own settings file here, not a table in `pyproject.toml` |
+| Job                   | Choice                                                                                                                                     |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Language and packages | Python 3.14, one uv workspace, `uv.lock` committed, installed with `uv sync --frozen`                                                      |
+| API                   | FastAPI, Pydantic, Uvicorn                                                                                                                 |
+| Database              | Postgres, SQLAlchemy (async), Alembic                                                                                                      |
+| Queue, cache, limits  | Valkey, through the Redis protocol; Taskiq for jobs                                                                                        |
+| Files                 | S3-compatible storage behind an `ObjectStore` port                                                                                         |
+| Sign-in               | OpenID Connect (Keycloak on the local stack); PyJWT checks the tokens                                                                      |
+| Telemetry             | OpenTelemetry SDK, sent over OTLP                                                                                                          |
+| Checks                | Ruff (lint and format), pyright in strict mode, pytest with coverage. Each has its own settings file here, not a table in `pyproject.toml` |
 
 Left out so far, because nothing needs it yet: jobs, file storage (so `migrate` makes no bucket), sign-in, telemetry.
 
@@ -88,11 +88,11 @@ Left out so far, because nothing needs it yet: jobs, file storage (so `migrate` 
 
 ## Testing
 
-| What changed | Where |
-|---|---|
-| Logic without I/O | `tests/unit/` |
-| Code that talks to Postgres, Valkey or storage | `tests/integration/`, against the real thing in a container, never a mock |
-| The shape of an answer, a problem type, the OpenAPI document | `tests/contract/` |
+| What changed                                                 | Where                                                                     |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| Logic without I/O                                            | `tests/unit/`                                                             |
+| Code that talks to Postgres, Valkey or storage               | `tests/integration/`, against the real thing in a container, never a mock |
+| The shape of an answer, a problem type, the OpenAPI document | `tests/contract/`                                                         |
 
 - A test for each role on every route, also for the one who must be refused.
 - The HTTP client that the tests share holds every error answer it meets to the contract: problem+json, a code from the catalogue, a status that the document declares for this route.

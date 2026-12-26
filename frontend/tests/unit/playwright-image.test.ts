@@ -51,7 +51,14 @@ describe('the run', () => {
   })
 
   it('writes as the person on Linux, and as the ordinary user of the image elsewhere', () => {
-    const some = { image: 'shop-playwright', name: 'shop-a', root: '/srv/a/shop', memoryGb: 6, env: {}, words: ['test'] }
+    const some = {
+      image: 'shop-playwright',
+      name: 'shop-a',
+      root: '/srv/a/shop',
+      memoryGb: 6,
+      env: {},
+      words: ['test'],
+    }
     expect(runArguments({ ...some, user: '1000:1000' }).join(' ')).toContain('--name shop-a --user 1000:1000 ')
     expect(runArguments(some)).not.toContain('--user')
     const shipped = readFileSync(resolve(import.meta.dirname, '../../playwright.Dockerfile'), 'utf8')

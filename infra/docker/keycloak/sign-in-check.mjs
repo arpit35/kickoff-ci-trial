@@ -89,8 +89,16 @@ export function contentOf(token, keys, name) {
     throw new Refusal(`the ${name} is not a signed token`)
   }
   const key = keys.find((one) => one.kid === kid)
-  if (alg !== 'RS256' || !key) throw new Refusal(`the ${name} is signed with ${alg}, by a key that Keycloak does not publish or this script does not know`)
-  const isReal = verify('RSA-SHA256', Buffer.from(`${head}.${body}`), createPublicKey({ key, format: 'jwk' }), Buffer.from(signature ?? '', 'base64url'))
+  if (alg !== 'RS256' || !key)
+    throw new Refusal(
+      `the ${name} is signed with ${alg}, by a key that Keycloak does not publish or this script does not know`,
+    )
+  const isReal = verify(
+    'RSA-SHA256',
+    Buffer.from(`${head}.${body}`),
+    createPublicKey({ key, format: 'jwk' }),
+    Buffer.from(signature ?? '', 'base64url'),
+  )
   if (!isReal) throw new Refusal(`the signature of the ${name} is wrong`)
   return content
 }
@@ -125,7 +133,8 @@ export async function check(want, { ask, now, wait, log, patience = 60 }) {
         if (page.status < 500) return page
         said = page.status
       } catch (error) {
-        if (error.cause?.code === 'ECONNREFUSED') throw new Refusal(`nothing listens at ${new URL(issuer).origin}: docker compose --profile auth up -d --wait`)
+        if (error.cause?.code === 'ECONNREFUSED')
+          throw new Refusal(`nothing listens at ${new URL(issuer).origin}: docker compose --profile auth up -d --wait`)
         said = 'nothing'
       }
       if (now() >= end) throw new Refusal(`Keycloak still answers the sign-in page with ${said} after ${patience} s`)
@@ -136,11 +145,17 @@ export async function check(want, { ask, now, wait, log, patience = 60 }) {
   const visit = browser(ask)
   const page = await firstPage(visit)
   const form = formOf(page.text)
-  if (!form) throw new Refusal(`no sign-in form for client ${clientId} and ${returnTo}: Keycloak says ${page.status}, and its log says why`)
+  if (!form)
+    throw new Refusal(
+      `no sign-in form for client ${clientId} and ${returnTo}: Keycloak says ${page.status}, and its log says why`,
+    )
 
   // The wrong one first: the right one then sets Keycloak's count of failures back to zero.
   const wrong = await visit(form, { username, password: random(), credentialId: '' })
-  if (wrong.location || wrong.status >= 500) throw new Refusal(`a wrong password was answered with ${wrong.status}${wrong.location && ' and sent on'}, and not with the form again`)
+  if (wrong.location || wrong.status >= 500)
+    throw new Refusal(
+      `a wrong password was answered with ${wrong.status}${wrong.location && ' and sent on'}, and not with the form again`,
+    )
   const again = formOf(wrong.text)
   if (!again) throw new Refusal('after a wrong password there is no form to try again')
   log('a wrong password is refused')
@@ -148,12 +163,18 @@ export async function check(want, { ask, now, wait, log, patience = 60 }) {
   const right = await visit(again, { username, password, credentialId: '' })
   const back = parametersOf(right.location)
   if (!right.location.startsWith(`${returnTo}?`) || !back.get('code')) {
-    throw new Refusal(`${username} cannot sign in with SEED_USER_PASSWORD (${right.status}). Keycloak took its users when its database was new; a later password needs its console`)
+    throw new Refusal(
+      `${username} cannot sign in with SEED_USER_PASSWORD (${right.status}). Keycloak took its users when its database was new; a later password needs its console`,
+    )
   }
   if (back.get('state') !== state) throw new Refusal('the answer to the app does not carry the state that it sent')
 
   const swap = await visit(`${issuer}/protocol/openid-connect/token`, {
-    grant_type: 'authorization_code', client_id: clientId, redirect_uri: returnTo, code: back.get('code'), code_verifier: verifier,
+    grant_type: 'authorization_code',
+    client_id: clientId,
+    redirect_uri: returnTo,
+    code: back.get('code'),
+    code_verifier: verifier,
   })
   if (swap.status !== 200) throw new Refusal(`the code could not be swapped for tokens (${swap.status})`)
   const tokens = JSON.parse(swap.text)
@@ -169,35 +190,61 @@ export async function check(want, { ask, now, wait, log, patience = 60 }) {
     ['the access token: azp', access.azp, clientId],
     ['the access token: aud', [access.aud].flat().find((one) => one === audience) ?? access.aud, audience],
   ]) {
-    if (value !== expected) throw new Refusal(`${name} is ${name.endsWith('nonce') ? 'not the one that was sent' : `${JSON.stringify(value)} and has to be ${JSON.stringify(expected)}`}`)
+    if (value !== expected)
+      throw new Refusal(
+        `${name} is ${name.endsWith('nonce') ? 'not the one that was sent' : `${JSON.stringify(value)} and has to be ${JSON.stringify(expected)}`}`,
+      )
   }
   log(`${username} signs in, and the access token is for ${audience}`)
 
-  const out = await visit(`${issuer}/protocol/openid-connect/logout`, { client_id: clientId, refresh_token: tokens.refresh_token })
-  const later = await visit(`${issuer}/protocol/openid-connect/token`, { grant_type: 'refresh_token', client_id: clientId, refresh_token: tokens.refresh_token })
-  if (out.status >= 400 || later.status !== 400) throw new Refusal(`after signing out (${out.status}) the refresh token has to be refused, and was answered with ${later.status}`)
+  const out = await visit(`${issuer}/protocol/openid-connect/logout`, {
+    client_id: clientId,
+    refresh_token: tokens.refresh_token,
+  })
+  const later = await visit(`${issuer}/protocol/openid-connect/token`, {
+    grant_type: 'refresh_token',
+    client_id: clientId,
+    refresh_token: tokens.refresh_token,
+  })
+  if (out.status >= 400 || later.status !== 400)
+    throw new Refusal(
+      `after signing out (${out.status}) the refresh token has to be refused, and was answered with ${later.status}`,
+    )
   log('signing out ends the session')
 
   const open = await browser(ask)(request({ code_challenge: '', code_challenge_method: '' }))
   if (formOf(open.text) || parametersOf(open.location).get('error') !== 'invalid_request') {
-    throw new Refusal(`a request without PKCE was answered with ${open.status} and has to be refused: pkce.code.challenge.method of ${clientId} is not S256`)
+    throw new Refusal(
+      `a request without PKCE was answered with ${open.status} and has to be refused: pkce.code.challenge.method of ${clientId} is not S256`,
+    )
   }
   log('a request without PKCE is refused')
 
   for (const address of ['https://elsewhere.example/auth/callback', `${returnTo}/elsewhere`]) {
     const foreign = await browser(ask)(request({ redirect_uri: address }))
     if (foreign.location || formOf(foreign.text) || foreign.status !== 400) {
-      throw new Refusal(`the return address ${address} was accepted (${foreign.status}): redirectUris of ${clientId} may hold whole addresses only, without a star`)
+      throw new Refusal(
+        `the return address ${address} was accepted (${foreign.status}): redirectUris of ${clientId} may hold whole addresses only, without a star`,
+      )
     }
   }
   log('a foreign return address is refused')
 }
 
-export async function main(argv, { root = ROOT, env = process.env, ask = fetch, now = Date.now, wait = pause, log = console.log } = {}) {
+export async function main(
+  argv,
+  { root = ROOT, env = process.env, ask = fetch, now = Date.now, wait = pause, log = console.log } = {},
+) {
   const { wait: patience } = optionsOf(argv, { wait: { type: 'string', default: '60' } })
   if (!/^\d+$/.test(patience)) throw new Refusal('--wait takes whole seconds; see --help', 2)
   try {
-    await check(promised({ root, env }), { ask, now, wait, patience: Number(patience), log: (line) => log(`sign-in-check: ${line}`) })
+    await check(promised({ root, env }), {
+      ask,
+      now,
+      wait,
+      patience: Number(patience),
+      log: (line) => log(`sign-in-check: ${line}`),
+    })
   } catch (error) {
     if (error instanceof Refusal) error.message = `sign-in-check: ${error.message}`
     throw error

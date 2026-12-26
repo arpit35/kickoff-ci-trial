@@ -45,8 +45,8 @@ gets a line there first.
 
 **Logs are JSON with a `trace_id`.** `error` means that somebody should look, `warning` that something was handled, `info` what happened. An expected refusal (a wrong password, a missing page) is not an error.
 
-| Metric | Kind | Labels | Who looks at it |
-|---|---|---|---|
+| Metric                                 | Kind      | Labels                                                                           | Who looks at it                                               |
+| -------------------------------------- | --------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------- |
 | `http_server_request_duration_seconds` | histogram | `service_name`, `http_route`, `http_request_method`, `http_response_status_code` | Dashboard "Services", alerts ServerErrorsHigh and SlowAnswers |
 
 `infrastructure.alloy` brings those of the parts underneath (`probe_success`, `pg_*`, `redis_*`, `keycloak_user_events_total`, `otelcol_*`), shown on the dashboard "Infrastructure".
@@ -64,15 +64,15 @@ A slice that adds a metric adds its row here.
 
 An alert stands for something that users feel now, or will feel in some hours, and that somebody can do something about. The rest is a panel. Few of them, because an alarm that nobody acts on teaches everybody to look away.
 
-| Alert | Severity | What people notice | Runbook |
-|---|---|---|---|
-| ServerErrorsHigh | page | Things fail | [service-down.md](../../docs/runbooks/service-down.md#servererrorshigh) |
-| ServiceDown | page | A part does not answer | [service-down.md](../../docs/runbooks/service-down.md#servicedown) |
-| TelemetrySilent | page | Nothing yet, but no other alert can fire | [service-down.md](../../docs/runbooks/service-down.md#telemetrysilent) |
-| SignInFailuresSpike | page | Nothing, or they cannot sign in: somebody tries stolen passwords | `docs/runbooks/sign-in-failures.md` |
-| SlowAnswers | ticket | They wait | [service-down.md](../../docs/runbooks/service-down.md#slowanswers) |
-| DatabaseConnectionsHigh | ticket | Nothing yet; then everything fails | [database.md](../../docs/runbooks/database.md#databaseconnectionshigh) |
-| CacheMemoryHigh | ticket | Nothing yet; then jobs are refused | [database.md](../../docs/runbooks/database.md#cachememoryhigh) |
+| Alert                   | Severity | What people notice                                               | Runbook                                                                 |
+| ----------------------- | -------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| ServerErrorsHigh        | page     | Things fail                                                      | [service-down.md](../../docs/runbooks/service-down.md#servererrorshigh) |
+| ServiceDown             | page     | A part does not answer                                           | [service-down.md](../../docs/runbooks/service-down.md#servicedown)      |
+| TelemetrySilent         | page     | Nothing yet, but no other alert can fire                         | [service-down.md](../../docs/runbooks/service-down.md#telemetrysilent)  |
+| SignInFailuresSpike     | page     | Nothing, or they cannot sign in: somebody tries stolen passwords | `docs/runbooks/sign-in-failures.md`                                     |
+| SlowAnswers             | ticket   | They wait                                                        | [service-down.md](../../docs/runbooks/service-down.md#slowanswers)      |
+| DatabaseConnectionsHigh | ticket   | Nothing yet; then everything fails                               | [database.md](../../docs/runbooks/database.md#databaseconnectionshigh)  |
+| CacheMemoryHigh         | ticket   | Nothing yet; then jobs are refused                               | [database.md](../../docs/runbooks/database.md#cachememoryhigh)          |
 
 `page` wakes somebody, `ticket` waits for the working day; production's contact points decide how. `check.mjs` refuses an alert without a runbook, or without a decision on what silence means.
 

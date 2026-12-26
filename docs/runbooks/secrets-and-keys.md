@@ -5,18 +5,18 @@ Every secret of the product: what it opens, who has it, how to change it without
 - **Where they are:** in the deployment's secret store: none yet, because nothing is deployed. On a developer's machine in `.env`, made by `node infra/docker/init-env.mjs`, with other values
 - **Depends on:** two people who can open the store. With one, an illness is an outage
 
-| Secret | Opens | Used by | Change it |
-|---|---|---|---|
-| `POSTGRES_PASSWORD` | The whole database server | People, in an emergency | At once, nobody waits for it |
-| `APP_DB_PASSWORD`, `MIGRATOR_DB_PASSWORD`, `KEYCLOAK_DB_PASSWORD` | The data | API and workers, migrations, sign-in | [A database role](#a-database-role) |
-| `BACKUP_DB_PASSWORD`, `MONITOR_DB_PASSWORD` | Everything, to read; only numbers | Backup, collector | A database role, without a second one: a missed run is no outage |
-| `VALKEY_PASSWORD` | Jobs and limits | API, workers, collector | [The cache](#the-cache) |
-| `STORAGE_ACCESS_KEY_ID` with `STORAGE_SECRET_ACCESS_KEY` | People's files | API, workers | Two at once: a store allows a second key pair |
-| `BACKUP_STORAGE_*` | The copies | Backup | The same |
-| `BACKUP_ENCRYPTION_KEY` | Every copy made with it | Backup, restore | A new one for new copies. **Keep the old one as long as a copy from its time**, outside of the servers too: without it that copy is worth nothing |
-| `KEYCLOAK_ADMIN_PASSWORD` | Every account | People | In Keycloak's console; better a named account with a second factor for each person |
-| Sign-in's signing keys | Whoever has one can be anybody | Keycloak | [Signing keys](#signing-keys) |
-| `GRAFANA_ADMIN_PASSWORD`, the store's key | Telemetry | People, the collector | Two at once; the local one in Grafana |
+| Secret                                                            | Opens                             | Used by                              | Change it                                                                                                                                         |
+| ----------------------------------------------------------------- | --------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POSTGRES_PASSWORD`                                               | The whole database server         | People, in an emergency              | At once, nobody waits for it                                                                                                                      |
+| `APP_DB_PASSWORD`, `MIGRATOR_DB_PASSWORD`, `KEYCLOAK_DB_PASSWORD` | The data                          | API and workers, migrations, sign-in | [A database role](#a-database-role)                                                                                                               |
+| `BACKUP_DB_PASSWORD`, `MONITOR_DB_PASSWORD`                       | Everything, to read; only numbers | Backup, collector                    | A database role, without a second one: a missed run is no outage                                                                                  |
+| `VALKEY_PASSWORD`                                                 | Jobs and limits                   | API, workers, collector              | [The cache](#the-cache)                                                                                                                           |
+| `STORAGE_ACCESS_KEY_ID` with `STORAGE_SECRET_ACCESS_KEY`          | People's files                    | API, workers                         | Two at once: a store allows a second key pair                                                                                                     |
+| `BACKUP_STORAGE_*`                                                | The copies                        | Backup                               | The same                                                                                                                                          |
+| `BACKUP_ENCRYPTION_KEY`                                           | Every copy made with it           | Backup, restore                      | A new one for new copies. **Keep the old one as long as a copy from its time**, outside of the servers too: without it that copy is worth nothing |
+| `KEYCLOAK_ADMIN_PASSWORD`                                         | Every account                     | People                               | In Keycloak's console; better a named account with a second factor for each person                                                                |
+| Sign-in's signing keys                                            | Whoever has one can be anybody    | Keycloak                             | [Signing keys](#signing-keys)                                                                                                                     |
+| `GRAFANA_ADMIN_PASSWORD`, the store's key                         | Telemetry                         | People, the collector                | Two at once; the local one in Grafana                                                                                                             |
 
 Each has a date by which it is changed, in a tracker, chosen with the first deployment: once a year, when somebody leaves who knew it, and at once when it may have got out.
 

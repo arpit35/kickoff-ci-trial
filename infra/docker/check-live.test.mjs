@@ -14,8 +14,10 @@ const HEADERS = {
   'strict-transport-security': 'max-age=31536000',
   'x-content-type-options': 'nosniff',
 }
-const PAGE = '<!doctype html><script type="module" src="/assets/app-1a2b.js"></script><script src="https://cdn.test/x.js"></script>'
-const settings = (more) => JSON.stringify({ environment: 'production', apiUrl: '/api', authUrl: AUTH, telemetryUrl: '', ...more })
+const PAGE =
+  '<!doctype html><script type="module" src="/assets/app-1a2b.js"></script><script src="https://cdn.test/x.js"></script>'
+const settings = (more) =>
+  JSON.stringify({ environment: 'production', apiUrl: '/api', authUrl: AUTH, telemetryUrl: '', ...more })
 
 /** Every address of a product that is well, with `changes` on top: address → [status, body, headers]. */
 const site = (changes = {}) => ({
@@ -39,14 +41,21 @@ async function wrongIn(answers, { options = { url: APP }, days = 60 } = {}) {
   }
   const certificate = async (host) => (typeof days === 'function' ? days(host) : days) * DAY
   const results = await checkLive(options, { get, certificate, now: () => 0 })
-  return { asked, results, wrong: Object.fromEntries(results.filter(({ ok }) => ok === false).map(({ name, what }) => [name, what])) }
+  return {
+    asked,
+    results,
+    wrong: Object.fromEntries(results.filter(({ ok }) => ok === false).map(({ name, what }) => [name, what])),
+  }
 }
 
 describe('a product that is well', () => {
   it('passes every check, and only its own scripts are asked for', async () => {
     const { results, wrong, asked } = await wrongIn(site())
     assert.deepEqual(wrong, {})
-    assert.deepEqual([...new Set(results.map(({ name }) => name))], ['page', 'settings', 'headers', 'https', 'api', 'sign-in', 'certificate'])
+    assert.deepEqual(
+      [...new Set(results.map(({ name }) => name))],
+      ['page', 'settings', 'headers', 'https', 'api', 'sign-in', 'certificate'],
+    )
     assert.ok(!asked.some((address) => address.includes('cdn.test')))
   })
 
@@ -54,19 +63,32 @@ describe('a product that is well', () => {
     const url = 'http://localhost:8080'
     const { 'strict-transport-security': _, ...headers } = HEADERS
     const issuer = 'http://localhost:8180/realms/app'
-    const { results, wrong } = await wrongIn({
-      [url]: [200, '<p>', { ...headers, 'content-security-policy': "connect-src 'self' http://localhost:8180" }],
-      [`${url}/config/runtime.json`]: [200, settings({ environment: 'local', authUrl: issuer })],
-      [`${url}/api/readyz`]: [200, 'ok'],
-      [`${issuer}/.well-known/openid-configuration`]: [200, JSON.stringify({ issuer })],
-    }, { options: { url } })
+    const { results, wrong } = await wrongIn(
+      {
+        [url]: [200, '<p>', { ...headers, 'content-security-policy': "connect-src 'self' http://localhost:8180" }],
+        [`${url}/config/runtime.json`]: [200, settings({ environment: 'local', authUrl: issuer })],
+        [`${url}/api/readyz`]: [200, 'ok'],
+        [`${issuer}/.well-known/openid-configuration`]: [200, JSON.stringify({ issuer })],
+      },
+      { options: { url } },
+    )
     assert.deepEqual(wrong, {})
     assert.ok(!results.some(({ name }) => ['https', 'certificate'].includes(name)))
   })
 
   it('may have no page at all', async () => {
-    const { results, wrong } = await wrongIn({ ...site(), 'https://api.shop.test/readyz': [200, 'ok'], 'http://api.shop.test/': [301, null, { location: 'https://api.shop.test/' }] }, { options: { api: 'https://api.shop.test' } })
-    assert.deepEqual([wrong, results.map(({ name, ok }) => `${name} ${ok}`)], [{}, ['https true', 'api true', 'sign-in null', 'certificate true']])
+    const { results, wrong } = await wrongIn(
+      {
+        ...site(),
+        'https://api.shop.test/readyz': [200, 'ok'],
+        'http://api.shop.test/': [301, null, { location: 'https://api.shop.test/' }],
+      },
+      { options: { api: 'https://api.shop.test' } },
+    )
+    assert.deepEqual(
+      [wrong, results.map(({ name, ok }) => `${name} ${ok}`)],
+      [{}, ['https true', 'api true', 'sign-in null', 'certificate true']],
+    )
   })
 })
 
@@ -84,16 +106,24 @@ describe('what it finds', () => {
   it('settings of another environment, or with an address of a developer’s machine', async () => {
     const other = await wrongIn(site({ [`${APP}/config/runtime.json`]: [200, settings({ environment: 'staging' })] }))
     assert.match(other.wrong.settings, /those of staging, not of production/)
-    const forgotten = await wrongIn(site({ [`${APP}/config/runtime.json`]: [200, settings({ telemetryUrl: 'http://localhost:12347/collect' })] }))
+    const forgotten = await wrongIn(
+      site({ [`${APP}/config/runtime.json`]: [200, settings({ telemetryUrl: 'http://localhost:12347/collect' })] }),
+    )
     assert.match(forgotten.wrong.settings, /telemetryUrl leads to a developer's machine/)
   })
 
   it('headers that are missing, too open, or closed for the product’s own API', async () => {
     const none = await wrongIn(site({ [APP]: [200, PAGE, { 'content-type': 'text/html' }] }))
-    assert.equal(none.wrong.headers, 'no content-security-policy; no strict-transport-security; no x-content-type-options: nosniff')
+    assert.equal(
+      none.wrong.headers,
+      'no content-security-policy; no strict-transport-security; no x-content-type-options: nosniff',
+    )
     const policy = "script-src 'self' 'unsafe-eval'; connect-src 'self'"
     const { wrong } = await wrongIn(site({ [APP]: [200, PAGE, { ...HEADERS, 'content-security-policy': policy }] }))
-    assert.equal(wrong.headers, "the content policy allows 'unsafe-eval'; the content policy does not let the page call https://auth.shop.test")
+    assert.equal(
+      wrong.headers,
+      "the content policy allows 'unsafe-eval'; the content policy does not let the page call https://auth.shop.test",
+    )
   })
 
   it('an API that is not ready, and one that does not answer', async () => {
@@ -103,7 +133,9 @@ describe('what it finds', () => {
 
   it('a sign-in that calls itself something else', async () => {
     const issuer = 'http://keycloak:8080/realms/app'
-    const { wrong } = await wrongIn(site({ [`${AUTH}/.well-known/openid-configuration`]: [200, JSON.stringify({ issuer })] }))
+    const { wrong } = await wrongIn(
+      site({ [`${AUTH}/.well-known/openid-configuration`]: [200, JSON.stringify({ issuer })] }),
+    )
     assert.match(wrong['sign-in'], /calls itself http:\/\/keycloak:8080/)
   })
 
@@ -120,7 +152,11 @@ describe('what it finds', () => {
   it('a certificate that ends soon, on any of the hosts, or that is no good', async () => {
     const soon = await wrongIn(site(), { days: (host) => (host === 'auth.shop.test' ? 13 : 14) })
     assert.match(soon.wrong.certificate, /^auth\.shop\.test: it ends in 13 days/)
-    const bad = await wrongIn(site(), { days: () => { throw Object.assign(new Error('x'), { code: 'CERT_HAS_EXPIRED' }) } })
+    const bad = await wrongIn(site(), {
+      days: () => {
+        throw Object.assign(new Error('x'), { code: 'CERT_HAS_EXPIRED' })
+      },
+    })
     assert.equal(bad.wrong.certificate, 'auth.shop.test: x')
   })
 })
@@ -128,9 +164,18 @@ describe('what it finds', () => {
 it('reads a content policy as a browser does', () => {
   const may = (policy, address) => mayCall(policy, address, APP)
   assert.ok(may('connect-src https://api.shop.test', 'https://api.shop.test/v1'))
-  assert.ok(may('connect-src https://*.shop.test', 'https://api.shop.test') && may('connect-src https:', 'https://api.shop.test'))
-  assert.ok(!may('connect-src https://*.shop.test', 'https://shop.test') && !may('connect-src https://*.shop.test', 'https://evilshop.test'))
-  assert.ok(!may("connect-src 'none'; default-src *", 'https://api.shop.test') && !may("default-src 'self'", 'https://api.shop.test'))
+  assert.ok(
+    may('connect-src https://*.shop.test', 'https://api.shop.test') &&
+      may('connect-src https:', 'https://api.shop.test'),
+  )
+  assert.ok(
+    !may('connect-src https://*.shop.test', 'https://shop.test') &&
+      !may('connect-src https://*.shop.test', 'https://evilshop.test'),
+  )
+  assert.ok(
+    !may("connect-src 'none'; default-src *", 'https://api.shop.test') &&
+      !may("default-src 'self'", 'https://api.shop.test'),
+  )
   assert.ok(may("script-src 'self'", 'https://api.shop.test'), 'without either directive nothing is closed')
 })
 
@@ -146,7 +191,8 @@ describe('the command', () => {
       Object.assign(console, { log, error })
     }
   }
-  const get = async (address) => new Response(...(([status, body, headers]) => [body, { status, headers }])(site()[address] ?? [404, '']))
+  const get = async (address) =>
+    new Response(...(([status, body, headers]) => [body, { status, headers }])(site()[address] ?? [404, '']))
   const certificate = async () => Date.now() + 60 * DAY
 
   it('ends with 0 when all is well, 1 when something is not, and says what was left out', async () => {
@@ -154,13 +200,23 @@ describe('the command', () => {
     const [code, said] = await quiet(['--url', APP, '--environment', 'staging'], { get, certificate })
     assert.equal(code, 1)
     assert.match(said, /^BAD {2}settings: /m)
-    const [skipped, words] = await quiet(['--url', APP, '--environment', 'staging', '--skip', 'settings'], { get, certificate })
+    const [skipped, words] = await quiet(['--url', APP, '--environment', 'staging', '--skip', 'settings'], {
+      get,
+      certificate,
+    })
     assert.equal(skipped, 0)
     assert.match(words, /^-- {3}settings: left out$/m)
   })
 
   it('refuses what it does not understand', async () => {
-    for (const argv of [[], ['--url', 'app.shop.test'], ['--url'], ['--page', APP], ['--url', APP, '--skip', 'all'], ['--url', APP, '--days', 'many']]) {
+    for (const argv of [
+      [],
+      ['--url', 'app.shop.test'],
+      ['--url'],
+      ['--page', APP],
+      ['--url', APP, '--skip', 'all'],
+      ['--url', APP, '--days', 'many'],
+    ]) {
       assert.equal((await quiet(argv))[0], 2, argv.join(' '))
     }
   })

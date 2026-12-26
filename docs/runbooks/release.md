@@ -7,13 +7,13 @@ While a release runs, people notice nothing, or for some seconds an error where 
 - **Logs:** what the script prints, each line with its time. When a container never becomes ready, its last lines are there too
 - **Depends on:** the host's Docker, the registry, cosign, the database. The way back needs only the host's Docker
 
-| It ends with | What is true now | What to do |
-|---|---|---|
-| 0 | The new version serves, and was watched | "After" below |
-| 1 | It was refused. Nothing has changed | Read the reason; never work around it |
-| 2 | The command or a setting is wrong. Nothing has changed | `--help` |
-| 3 | It failed, and the version before serves | Nobody is waiting for you. Find the cause, then release a new commit |
-| 4 | It failed, and the way back too, or there was none; or the script itself broke off | [Stuck](#stuck), now |
+| It ends with | What is true now                                                                   | What to do                                                           |
+| ------------ | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| 0            | The new version serves, and was watched                                            | "After" below                                                        |
+| 1            | It was refused. Nothing has changed                                                | Read the reason; never work around it                                |
+| 2            | The command or a setting is wrong. Nothing has changed                             | `--help`                                                             |
+| 3            | It failed, and the version before serves                                           | Nobody is waiting for you. Find the cause, then release a new commit |
+| 4            | It failed, and the way back too, or there was none; or the script itself broke off | [Stuck](#stuck), now                                                 |
 
 ## Before
 
@@ -62,6 +62,7 @@ where it is, and then two versions can serve side by side: `rollback`, or the sa
    ```
 
    The database stays as it is. That is why every migration must also fit the version before.
+
 3. Look with `check-live.mjs` and with your own eyes, then write down what happened ([incident template](incident-template.md)).
 
 ## When there is no way back
@@ -110,4 +111,4 @@ node infra/docker/release.mjs release --local --image api=sha256:<broken id>    
 The broken image is one that starts and never gets ready, for example the same code with a wrong name of its database.
 
 | Date | Where | From and to | The way back took | Who |
-|---|---|---|---|---|
+| ---- | ----- | ----------- | ----------------- | --- |

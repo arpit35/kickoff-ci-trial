@@ -26,7 +26,13 @@ const text = (value) => ({ stringValue: value })
 const fields = (prefix) => TEXTS.map((value, n) => ({ key: `${prefix}${n}`, value: text(value) }))
 const service = { attributes: [{ key: 'service.name', value: text(`probe-${run}`) }] }
 const span = (name, more) => ({
-  traceId, spanId: randomBytes(8).toString('hex'), kind: 1, startTimeUnixNano: now, endTimeUnixNano: now, name, ...more,
+  traceId,
+  spanId: randomBytes(8).toString('hex'),
+  kind: 1,
+  startTimeUnixNano: now,
+  endTimeUnixNano: now,
+  name,
+  ...more,
 })
 
 const SENT = {
@@ -37,7 +43,10 @@ const SENT = {
         scopeSpans: [
           {
             spans: [
-              span('fields', { attributes: fields('span'), events: [{ timeUnixNano: now, name: 'event', attributes: fields('event') }] }),
+              span('fields', {
+                attributes: fields('span'),
+                events: [{ timeUnixNano: now, name: 'event', attributes: fields('event') }],
+              }),
               ...TEXTS.map((name) => span(name)),
             ],
           },
@@ -65,16 +74,24 @@ const SENT = {
     resourceMetrics: [
       {
         resource: { attributes: [...service.attributes, ...fields('service')] },
-        scopeMetrics: [{ metrics: [{ name: 'probe_ratio', gauge: { dataPoints: [{ timeUnixNano: now, asDouble: 1 }] } }] }],
+        scopeMetrics: [
+          { metrics: [{ name: 'probe_ratio', gauge: { dataPoints: [{ timeUnixNano: now, asDouble: 1 }] } }] },
+        ],
       },
     ],
   },
 }
 
 async function call(url, body, headers = {}) {
-  const options = body && { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) }
+  const options = body && {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...headers },
+    body: JSON.stringify(body),
+  }
   const answer = await fetch(url, { ...options, signal: AbortSignal.timeout(10_000) }).catch((error) => {
-    console.error(`${url} does not answer (${error.cause?.code ?? error.name}). Start it: docker compose --profile observability up -d --wait`)
+    console.error(
+      `${url} does not answer (${error.cause?.code ?? error.name}). Start it: docker compose --profile observability up -d --wait`,
+    )
     process.exit(2)
   })
   if (body && !answer.ok) {
@@ -84,18 +101,24 @@ async function call(url, body, headers = {}) {
   return answer.ok ? answer.json().catch(() => undefined) : undefined
 }
 
-const lines = (answer) => (answer?.data?.result ?? []).flatMap(({ stream, values }) => [stream, ...values.map(([, line]) => line)])
-const query = (stream) => `${at('LOKI_HOST_PORT', 3110)}/loki/api/v1/query_range?since=1h&limit=2000&query=${encodeURIComponent(stream)}`
+const lines = (answer) =>
+  (answer?.data?.result ?? []).flatMap(({ stream, values }) => [stream, ...values.map(([, line]) => line)])
+const query = (stream) =>
+  `${at('LOKI_HOST_PORT', 3110)}/loki/api/v1/query_range?since=1h&limit=2000&query=${encodeURIComponent(stream)}`
 
 /** What each store holds: how it is read, and how many times it has to have every text. */
 const STORES = {
   'Tempo (traces)': { read: () => call(`${at('TEMPO_HOST_PORT', 3200)}/api/v2/traces/${traceId}`), times: 4 },
   'Loki (logs)': { read: async () => lines(await call(query(`{service_name="probe-${run}"}`))), times: 3 },
   'Prometheus (metrics)': {
-    read: async () => (await call(`${at('PROMETHEUS_HOST_PORT', 9090)}/api/v1/query?query=target_info{job="probe-${run}"}`))?.data?.result,
+    read: async () =>
+      (await call(`${at('PROMETHEUS_HOST_PORT', 9090)}/api/v1/query?query=target_info{job="probe-${run}"}`))?.data
+        ?.result,
     times: 1,
   },
-  ...(WEB && { 'Loki (browser)': { read: async () => lines(await call(query(`{service_name="web"} |= "${run}"`))), times: 1 } }),
+  ...(WEB && {
+    'Loki (browser)': { read: async () => lines(await call(query(`{service_name="web"} |= "${run}"`))), times: 1 },
+  }),
 }
 
 /** Every text inside an answer, however deep. A field that is JSON itself is opened too. */
@@ -118,7 +141,9 @@ function parsed(value) {
 const SECRETS = [...new Set(MASKED.flatMap(([, , secrets]) => secrets))]
 /** Where a secret is still to be read, with what stands before it: the same one is in several texts of the list. */
 const placesOf = (found, secret) =>
-  found.filter((each) => each.includes(secret)).map((each) => each.slice(Math.max(0, each.indexOf(secret) - 50), each.indexOf(secret) + secret.length))
+  found
+    .filter((each) => each.includes(secret))
+    .map((each) => each.slice(Math.max(0, each.indexOf(secret) - 50), each.indexOf(secret) + secret.length))
 
 for (const [signal, body] of Object.entries(SENT)) await call(`${OTLP}/v1/${signal}`, body)
 for (const message of WEB ? TEXTS : []) {
@@ -129,7 +154,8 @@ for (const message of WEB ? TEXTS : []) {
 let failed = false
 for (const [store, { read, times }] of Object.entries(STORES)) {
   let found = []
-  const count = (wanted) => found.filter((each) => each.includes(wanted) || each.includes(JSON.stringify(wanted).slice(1, -1))).length
+  const count = (wanted) =>
+    found.filter((each) => each.includes(wanted) || each.includes(JSON.stringify(wanted).slice(1, -1))).length
   let missing = KEPT
   for (let tries = 0; tries < 60 && missing.length > 0; tries += 1) {
     found = textsOf((await read()) ?? [])

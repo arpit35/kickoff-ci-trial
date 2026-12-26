@@ -22,6 +22,7 @@ The job `migrate` changes the database before the new version of the API starts.
    ```
 
    Queries can hold what people typed. Do not copy them into a ticket.
+
 3. How far did it get? `docker compose exec -T postgres psql -U postgres -d app -c "select * from alembic_version"` against the newest migration of the release. The same number as before means that nothing has changed: a migration is one transaction, whole or not at all.
 
 ### What to do

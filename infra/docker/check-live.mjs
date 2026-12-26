@@ -50,7 +50,12 @@ const certificateEnd = (host, port) =>
 
 /** Whether a content policy lets the page call an address. */
 export function mayCall(policy, address, page) {
-  const directives = new Map(policy.split(';').map((part) => part.trim().split(/\s+/)).map(([name, ...sources]) => [name.toLowerCase(), sources]))
+  const directives = new Map(
+    policy
+      .split(';')
+      .map((part) => part.trim().split(/\s+/))
+      .map(([name, ...sources]) => [name.toLowerCase(), sources]),
+  )
   const { origin, protocol, hostname } = new URL(address)
   return (directives.get('connect-src') ?? directives.get('default-src') ?? ['*']).some((source) => {
     if (source === "'self'") return origin === new URL(page).origin
@@ -105,7 +110,8 @@ export async function checkLive(options, { get = fetch, certificate = certificat
       const own = named.filter(({ origin }) => origin === new URL(url).origin)
       for (const script of own) {
         const type = (await ask(script.href)).headers.get('content-type') ?? 'nothing'
-        if (!/javascript/i.test(type)) throw new Error(`${script.pathname} is ${type} and no script: the page names a file that is not there`)
+        if (!/javascript/i.test(type))
+          throw new Error(`${script.pathname} is ${type} and no script: the page names a file that is not there`)
       }
       add('page', '', `answers, with ${own.length} scripts of its own`)
     })
@@ -120,9 +126,17 @@ export async function checkLive(options, { get = fetch, certificate = certificat
       const absolute = (address) => (address ? new URL(address, url).href.replace(/\/$/, '') : null)
       api ??= absolute(settings.apiUrl)
       auth ??= settings.authUrl || null
-      const wrong = Object.entries(settings).filter(([, value]) => !local && NO_DEVELOPERS_PLACE.test(value)).map(([key]) => key)
-      if (settings.environment !== environment) add('settings', `they are those of ${settings.environment || 'no environment'}, not of ${environment}`)
-      else add('settings', wrong.length && `${wrong.join(', ')} leads to a developer's machine or an example`, `are those of ${environment}`)
+      const wrong = Object.entries(settings)
+        .filter(([, value]) => !local && NO_DEVELOPERS_PLACE.test(value))
+        .map(([key]) => key)
+      if (settings.environment !== environment)
+        add('settings', `they are those of ${settings.environment || 'no environment'}, not of ${environment}`)
+      else
+        add(
+          'settings',
+          wrong.length && `${wrong.join(', ')} leads to a developer's machine or an example`,
+          `are those of ${environment}`,
+        )
     })
     await check('headers', async () => {
       const { headers } = page ?? (await ask(url))
@@ -145,10 +159,20 @@ export async function checkLive(options, { get = fetch, certificate = certificat
       plain.protocol = 'http:'
       const answer = await get(plain.href, { redirect: 'manual', signal: AbortSignal.timeout(10_000) })
       const to = answer.headers.get('location') ?? ''
-      add('https', !(answer.status >= 300 && answer.status < 400 && to.startsWith('https:')) && `${plain.href} answers ${answer.status} and does not lead to https`, 'the plain address leads to it')
+      add(
+        'https',
+        !(answer.status >= 300 && answer.status < 400 && to.startsWith('https:')) &&
+          `${plain.href} answers ${answer.status} and does not lead to https`,
+        'the plain address leads to it',
+      )
     })
   }
-  const leaveOut = (name) => results.push({ name, ok: null, what: `left out, because neither the settings nor --${name === 'api' ? 'api' : 'auth'} says where it is` })
+  const leaveOut = (name) =>
+    results.push({
+      name,
+      ok: null,
+      what: `left out, because neither the settings nor --${name === 'api' ? 'api' : 'auth'} says where it is`,
+    })
   if (!api) leaveOut('api')
   else {
     await check('api', async () => {
@@ -160,18 +184,32 @@ export async function checkLive(options, { get = fetch, certificate = certificat
   else {
     await check('sign-in', async () => {
       const { issuer } = await (await ask(`${auth.replace(/\/$/, '')}/.well-known/openid-configuration`)).json()
-      add('sign-in', issuer !== auth && `it calls itself ${issuer}, but the app knows it as ${auth}: every token would be refused`, 'answers under the address the app knows')
+      add(
+        'sign-in',
+        issuer !== auth && `it calls itself ${issuer}, but the app knows it as ${auth}: every token would be refused`,
+        'answers under the address the app knows',
+      )
     })
   }
   if (!local) {
-    const hosts = new Map([first, api, auth].filter(Boolean).map((address) => new URL(address)).filter(({ protocol }) => protocol === 'https:').map((at) => [at.host, at]))
+    const hosts = new Map(
+      [first, api, auth]
+        .filter(Boolean)
+        .map((address) => new URL(address))
+        .filter(({ protocol }) => protocol === 'https:')
+        .map((at) => [at.host, at]),
+    )
     for (const { hostname, port } of hosts.values()) {
       await check('certificate', async () => {
         const end = await certificate(hostname, Number(port) || 443).catch((error) => {
           throw new Error(`${hostname}: ${error.message}`)
         })
         const left = Math.floor((end - now()) / 86_400_000)
-        add('certificate', !(left >= days) && `${hostname}: it ends in ${left} days, and nobody has renewed it`, `${hostname}: holds for ${left} days`)
+        add(
+          'certificate',
+          !(left >= days) && `${hostname}: it ends in ${left} days, and nobody has renewed it`,
+          `${hostname}: holds for ${left} days`,
+        )
       })
     }
   }
@@ -187,7 +225,8 @@ export function readArgs(argv) {
     const value = argv[i + 1]
     if (!name) throw wrongUse(`there is no option ${argv[i]}; see --help`)
     if (!value || value.startsWith('--')) throw wrongUse(`--${name} needs a value`)
-    if (['url', 'api', 'auth'].includes(name) && !/^https?:$/.test(URL.canParse(value) && new URL(value).protocol)) throw wrongUse(`--${name} needs a whole address, with https://`)
+    if (['url', 'api', 'auth'].includes(name) && !/^https?:$/.test(URL.canParse(value) && new URL(value).protocol))
+      throw wrongUse(`--${name} needs a whole address, with https://`)
     if (name === 'skip' && !CHECKS.includes(value)) throw wrongUse(`--skip knows ${CHECKS.join(', ')}`)
     if (name === 'skip') options.skip.push(value)
     else options[name] = name === 'days' ? Number(value) : value
@@ -207,7 +246,8 @@ export async function main(argv, tools = {}) {
     return error.code
   }
   const results = await checkLive(options, tools)
-  for (const { name, ok, what } of results) console.log(`${ok === null ? '--  ' : ok ? 'ok  ' : 'BAD '} ${name}: ${what}`)
+  for (const { name, ok, what } of results)
+    console.log(`${ok === null ? '--  ' : ok ? 'ok  ' : 'BAD '} ${name}: ${what}`)
   return results.some(({ ok }) => ok === false) ? 1 : 0
 }
 

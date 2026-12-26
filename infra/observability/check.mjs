@@ -25,7 +25,12 @@ const SEVERITIES = ['page', 'ticket']
 const NO_DOCKER = 'Docker does not answer'
 
 const read = (...path) => readFileSync(join(...path), 'utf8')
-const filesIn = (dir, end) => (existsSync(dir) ? readdirSync(dir).filter((name) => end.test(name)).map((name) => join(dir, name)) : [])
+const filesIn = (dir, end) =>
+  existsSync(dir)
+    ? readdirSync(dir)
+        .filter((name) => end.test(name))
+        .map((name) => join(dir, name))
+    : []
 const nameOf = (file) => file.split(/[\\/]/).at(-1)
 
 // ------------------------------------------------------------------ alerts
@@ -39,7 +44,11 @@ function valueIn(lines, key) {
   const depth = lines[at].search(/\S/)
   const more = lines.slice(at + 1)
   const end = more.findIndex((line) => line.trim() && line.search(/\S/) <= depth)
-  return more.slice(0, end < 0 ? undefined : end).map((line) => line.trim()).join(' ').trim()
+  return more
+    .slice(0, end < 0 ? undefined : end)
+    .map((line) => line.trim())
+    .join(' ')
+    .trim()
 }
 
 /**
@@ -50,7 +59,11 @@ export function rulesOf(text, file) {
   const lines = text.split(/\r?\n/).filter((line) => !/^\s*#/.test(line))
   const first = lines.findIndex((line) => /^\s*rules:\s*$/.test(line))
   if (first < 0) return []
-  const depth = lines.slice(first + 1).find((line) => /^\s*- /.test(line))?.search(/\S/) ?? 0
+  const depth =
+    lines
+      .slice(first + 1)
+      .find((line) => /^\s*- /.test(line))
+      ?.search(/\S/) ?? 0
   const starts = lines.flatMap((line, i) => (i > first && new RegExp(`^ {${depth}}- `).test(line) ? [i] : []))
   const rules = starts.map((start, i) => lines.slice(start, starts[i + 1]))
   const titles = lines.filter((line) => new RegExp(`^ {${depth + 2}}title:`).test(line)).length
@@ -59,7 +72,10 @@ export function rulesOf(text, file) {
   }
   return rules.map((rule) => ({
     ...Object.fromEntries(
-      ['uid', 'title', 'expr', 'noDataState', 'execErrState', 'summary', 'description', 'runbook_url'].map((key) => [key, valueIn(rule, key)]),
+      ['uid', 'title', 'expr', 'noDataState', 'execErrState', 'summary', 'description', 'runbook_url'].map((key) => [
+        key,
+        valueIn(rule, key),
+      ]),
     ),
     severity: /severity: *["']?(\w+)/.exec(rule.join('\n'))?.[1],
     stores: rule.flatMap((line) => /datasourceUid: *["']?([\w-]+)/.exec(line)?.[1] ?? []),
@@ -69,7 +85,10 @@ export function rulesOf(text, file) {
 /** The names that a heading gets as an address, as GitHub makes them. */
 const sectionsOf = (markdown) =>
   [...markdown.replace(/^```[\s\S]*?^```/gm, '').matchAll(/^#+ +(.+?) *$/gm)].map(([, title]) =>
-    title.toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/\s/g, '-'),
+    title
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\s_-]/gu, '')
+      .replace(/\s/g, '-'),
   )
 
 /** What is wrong with a link to a runbook, or nothing. `find(path)` gives the text of a file of the repository. */
@@ -89,13 +108,20 @@ export function alertProblems(rules, stores, find) {
       if (seen.has(`${key} ${rule[key]}`)) wrong.push(`another alert has the ${key} ${rule[key]} too`)
       seen.add(`${key} ${rule[key]}`)
     }
-    for (const key of ['summary', 'description']) if (!rule[key]) wrong.push(`${key} is missing: what do people notice?`)
+    for (const key of ['summary', 'description'])
+      if (!rule[key]) wrong.push(`${key} is missing: what do people notice?`)
     if (!SEVERITIES.includes(rule.severity)) wrong.push(`severity is one of ${SEVERITIES.join(', ')}`)
     if (!rule.noDataState) wrong.push('noDataState is missing: is silence fine here, or the fault itself?')
     if (!rule.execErrState) wrong.push('execErrState is missing: what when the store does not answer?')
-    wrong.push(...rule.stores.filter((uid) => uid !== '__expr__' && !stores.includes(uid)).map((uid) => `there is no data source ${uid}`))
+    wrong.push(
+      ...rule.stores
+        .filter((uid) => uid !== '__expr__' && !stores.includes(uid))
+        .map((uid) => `there is no data source ${uid}`),
+    )
     if (!rule.stores.some((uid) => uid !== '__expr__')) wrong.push('it asks no data source')
-    const link = rule.runbook_url ? runbookProblem(rule.runbook_url, find) : 'runbook_url is missing: what does the person do who gets it?'
+    const link = rule.runbook_url
+      ? runbookProblem(rule.runbook_url, find)
+      : 'runbook_url is missing: what does the person do who gets it?'
     return [...wrong, ...(link ? [link] : [])].map((problem) => `${rule.title}: ${problem}`)
   })
 }
@@ -116,7 +142,9 @@ export function dashboardProblems(dashboards, stores) {
       const at = `panel "${panel.title || panel.id}"`
       if (!panel.title) wrong.push(`${at} has no title`)
       if (!panel.targets?.some(({ expr, query }) => expr || query)) wrong.push(`${at} asks nothing`)
-      const asked = [panel.datasource, ...(panel.targets ?? []).map(({ datasource }) => datasource)].map((each) => each?.uid)
+      const asked = [panel.datasource, ...(panel.targets ?? []).map(({ datasource }) => datasource)].map(
+        (each) => each?.uid,
+      )
       for (const uid of new Set(asked)) if (!stores.includes(uid)) wrong.push(`${at}: there is no data source ${uid}`)
     }
     return wrong.map((problem) => `${file}: ${problem}`)
@@ -125,17 +153,25 @@ export function dashboardProblems(dashboards, stores) {
 
 /** Lines with a single dollar sign. Grafana puts a variable of its environment there, mostly an empty one. */
 export const dollarProblems = (text, file) =>
-  text.split(/\r?\n/).flatMap((line, i) =>
-    /^\s*#/.test(line) || !line.replaceAll('$$', '').includes('$') ? [] : [`${file}:${i + 1}: write $$ for one dollar sign`],
-  )
+  text
+    .split(/\r?\n/)
+    .flatMap((line, i) =>
+      /^\s*#/.test(line) || !line.replaceAll('$$', '').includes('$')
+        ? []
+        : [`${file}:${i + 1}: write $$ for one dollar sign`],
+    )
 
 /** Everything the folder holds. `roots` are the folders in which a runbook may be. */
 export function gather(here = HERE, roots = [ROOT]) {
   const provisioning = join(here, 'grafana', 'provisioning')
   const problems = []
-  const settings = ['alerting', 'dashboards', 'datasources'].flatMap((name) => filesIn(join(provisioning, name), /\.ya?ml$/))
+  const settings = ['alerting', 'dashboards', 'datasources'].flatMap((name) =>
+    filesIn(join(provisioning, name), /\.ya?ml$/),
+  )
   for (const file of settings) problems.push(...dollarProblems(read(file), nameOf(file)))
-  const sources = filesIn(join(provisioning, 'datasources'), /\.ya?ml$/).map((file) => read(file)).join('\n')
+  const sources = filesIn(join(provisioning, 'datasources'), /\.ya?ml$/)
+    .map((file) => read(file))
+    .join('\n')
   const stores = [...sources.matchAll(/^ {2,4}uid: *["']?([\w-]+)/gm)].map(([, uid]) => uid)
   const rules = []
   for (const file of filesIn(join(provisioning, 'alerting'), /\.ya?ml$/)) {
@@ -155,7 +191,11 @@ export function gather(here = HERE, roots = [ROOT]) {
   }
   if (!rules.length) problems.push('there is no alert, so nobody would hear of a fault')
   if (!dashboards.length) problems.push('there is no dashboard')
-  const find = (path) => roots.map((root) => join(root, path)).filter(existsSync).map((file) => read(file))[0]
+  const find = (path) =>
+    roots
+      .map((root) => join(root, path))
+      .filter(existsSync)
+      .map((file) => read(file))[0]
   problems.push(...alertProblems(rules, stores, find), ...dashboardProblems(dashboards, stores))
   return { rules, dashboards, problems }
 }
@@ -167,11 +207,18 @@ export function queriesOf({ rules, dashboards }) {
   const filled = (expr) => expr.replace(/\$__(rate_interval|interval)/g, '5m').replace(/\$\{?\w+\}?/g, '.+')
   const panels = dashboards.flatMap(({ file, dashboard }) =>
     (dashboard.panels ?? []).flatMap((panel) =>
-      (panel.targets ?? []).filter(({ datasource }) => datasource?.uid === 'prometheus').map(({ expr }) => [`${file}: ${panel.title}`, filled(expr)]),
+      (panel.targets ?? [])
+        .filter(({ datasource }) => datasource?.uid === 'prometheus')
+        .map(({ expr }) => [`${file}: ${panel.title}`, filled(expr)]),
     ),
   )
-  const named = [...rules.filter(({ stores }) => stores.includes('prometheus')).map(({ title, expr }) => [title, expr]), ...panels]
-  return JSON.stringify({ groups: [{ name: 'queries', rules: named.map(([alert, expr], i) => ({ alert, expr, labels: { n: `${i}` } })) }] })
+  const named = [
+    ...rules.filter(({ stores }) => stores.includes('prometheus')).map(({ title, expr }) => [title, expr]),
+    ...panels,
+  ]
+  return JSON.stringify({
+    groups: [{ name: 'queries', rules: named.map(([alert, expr], i) => ({ alert, expr, labels: { n: `${i}` } })) }],
+  })
 }
 
 /** The image a service of compose.yaml runs with, unless .env names another. */
@@ -189,8 +236,14 @@ function askPrograms(found, run) {
   const tool = [...once, '--entrypoint', 'promtool']
   const settings = `${join(HERE, 'prometheus.yml')}:/etc/prometheus/prometheus.yml:ro`
   return [
-    ['Alloy, its files', [...once, '--volume', `${join(HERE, 'alloy')}:/etc/alloy:ro`, alloy, 'validate', '/etc/alloy']],
-    ['Prometheus, its settings', [...tool, '--volume', settings, prometheus, 'check', 'config', '/etc/prometheus/prometheus.yml']],
+    [
+      'Alloy, its files',
+      [...once, '--volume', `${join(HERE, 'alloy')}:/etc/alloy:ro`, alloy, 'validate', '/etc/alloy'],
+    ],
+    [
+      'Prometheus, its settings',
+      [...tool, '--volume', settings, prometheus, 'check', 'config', '/etc/prometheus/prometheus.yml'],
+    ],
     ['Prometheus, every query', [...tool, prometheus, 'check', 'rules', '--lint=none'], queriesOf(found)],
   ].flatMap(([what, args, input = '']) => {
     const { status, stdout, stderr, error } = run('docker', args, { input, encoding: 'utf8', windowsHide: true })
@@ -207,8 +260,11 @@ export function main(argv, { roots, run = spawnSync } = {}) {
   for (const problem of problems) console.error(problem)
   if (problems.some((problem) => problem.startsWith(NO_DOCKER))) return 2
   if (problems.length) return 1
-  console.log(`${found.rules.length} alerts with their runbooks and ${found.dashboards.length} dashboards are in order.`)
+  console.log(
+    `${found.rules.length} alerts with their runbooks and ${found.dashboards.length} dashboards are in order.`,
+  )
   return 0
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = main(process.argv.slice(2))
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url))
+  process.exitCode = main(process.argv.slice(2))

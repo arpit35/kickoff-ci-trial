@@ -57,7 +57,9 @@ export function startProgram(command, args, { env = {}, cwd = ROOT } = {}) {
   // The program ended before it had read everything. Its status says why.
   child.stdin.on('error', () => {})
   const ended = new Promise((resolve) => {
-    child.on('error', (error) => resolve({ status: null, stderr: error.code === 'ENOENT' ? `${command} is not installed` : error.message }))
+    child.on('error', (error) =>
+      resolve({ status: null, stderr: error.code === 'ENOENT' ? `${command} is not installed` : error.message }),
+    )
     child.on('close', (status) => resolve({ status, stderr }))
   })
   return { stdin: child.stdin, stdout: child.stdout, ended, stop: () => child.kill() }

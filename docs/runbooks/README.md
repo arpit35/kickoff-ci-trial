@@ -10,4 +10,4 @@ finished. A runbook is written by the slice that adds the alert or the operation
 - During an incident copy [`incident-template.md`](incident-template.md) to `docs/incidents/<date>-<short-name>.md` and fill it in as you go.
 
 | Runbook | For |
-|---|---|
+| ------- | --- |

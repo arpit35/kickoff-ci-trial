@@ -38,8 +38,12 @@ export function decide(needs, jobs = JOBS) {
   // GitHub leaves out an output in which it sees a secret. An empty one would read as "nothing to do".
   const outputs = needs.changes?.outputs ?? {}
   const asked = [...new Set(Object.values(jobs).flatMap(({ on = [], off = [] }) => [...on, ...off]))]
-  const unsaid = [...asked.filter((name) => !['true', 'false'].includes(outputs[name])), ...(outputs.unread ? [] : ['unread'])]
-  if (known && unsaid.length) problems.push(`changes: did not say ${unsaid.join(', ')}, so nobody knows whether something was left out`)
+  const unsaid = [
+    ...asked.filter((name) => !['true', 'false'].includes(outputs[name])),
+    ...(outputs.unread ? [] : ['unread']),
+  ]
+  if (known && unsaid.length)
+    problems.push(`changes: did not say ${unsaid.join(', ')}, so nobody knows whether something was left out`)
   const rows = []
   for (const [name, job] of Object.entries(jobs)) {
     const result = needs[name]?.result

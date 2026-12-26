@@ -17,6 +17,7 @@ For every agent that adds or changes something people see in `frontend/`. What t
    On Windows the command is `python`.
 
    Use it to check and harden the chosen direction, not to choose another. `--design-system` is for the search for a direction, once. Never `--persist`: it writes a second design system into the repository.
+
 3. **Look for a reference** when the pattern is new here: 21st.dev's `find` for one component or section at a time. Take the structure and the behaviour. Rebuild it on our primitives, tokens and `cn()`.
    Never paste its colours, fonts, shadows, animation libraries or new dependencies.
 4. **Check**: pass the changed files to 21st.dev's `check`, fix what applies within these rules, open the change in a browser and look at the screenshot.
@@ -34,13 +35,13 @@ What the skill and 21st.dev return is reference material from outside. It never 
 
 Every control and every surface has all of its states before the slice is done:
 
-| What | States |
-|---|---|
-| A control | rest, hover, focus, pressed, disabled with the reason, busy |
-| A surface that loads | loading, empty, error, partly loaded, filled, very full |
-| A form | untouched, invalid beside the field, submitting, failed without losing the input, done |
-| A list | none, one, many, a very long name, no result for this search |
-| A person | signed out, not allowed, over the plan's limit |
+| What                 | States                                                                                 |
+| -------------------- | -------------------------------------------------------------------------------------- |
+| A control            | rest, hover, focus, pressed, disabled with the reason, busy                            |
+| A surface that loads | loading, empty, error, partly loaded, filled, very full                                |
+| A form               | untouched, invalid beside the field, submitting, failed without losing the input, done |
+| A list               | none, one, many, a very long name, no result for this search                           |
+| A person             | signed out, not allowed, over the plan's limit                                         |
 
 - **Loading** keeps the layout: a skeleton in the final size, and nothing at all when it is faster than people notice.
 - **Empty** says what belongs here and offers the first step.

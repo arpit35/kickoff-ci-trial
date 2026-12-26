@@ -23,8 +23,12 @@ Exit 0 when everything came back, 1 when not, 2 for wrong use.
 `
 
 /** The program inside a running Postgres container, as its administrator. */
-const inside = (start, env, project = []) => (program, args) =>
-  start('docker', ['compose', ...project, 'exec', '-T', '--env', 'PGUSER=postgres', 'postgres', program, ...args], { env })
+const inside =
+  (start, env, project = []) =>
+  (program, args) =>
+    start('docker', ['compose', ...project, 'exec', '-T', '--env', 'PGUSER=postgres', 'postgres', program, ...args], {
+      env,
+    })
 
 async function manifestFor(copy, { bucket, key }) {
   const name = manifestOf(copy.id)
@@ -38,15 +42,26 @@ export async function bringBack(copy, manifest, { client, bucket, key, log }) {
   // All of them before the first one, so that nothing is half done when the last is not empty.
   for (const { name } of manifest.databases) {
     const table = await firstTable(client, name)
-    if (table) throw new Refusal(`the database ${name} is not empty (it has ${table}), and nothing is ever restored over data. Start with a new volume`)
+    if (table)
+      throw new Refusal(
+        `the database ${name} is not empty (it has ${table}), and nothing is ever restored over data. Start with a new volume`,
+      )
   }
   const problems = []
   for (const was of manifest.databases) {
     const name = `${copy.id}/${was.name}.dump`
     // In one transaction: a copy that breaks off leaves nothing behind.
-    const restore = client('pg_restore', ['--exit-on-error', '--single-transaction', '--no-password', `--dbname=${was.name}`])
+    const restore = client('pg_restore', [
+      '--exit-on-error',
+      '--single-transaction',
+      '--no-password',
+      `--dbname=${was.name}`,
+    ])
     restore.stdout.resume()
-    const broken = await pipeline(decrypt(await bucket.read(name), key, name), restore.stdin).then(() => null, (error) => error)
+    const broken = await pipeline(decrypt(await bucket.read(name), key, name), restore.stdin).then(
+      () => null,
+      (error) => error,
+    )
     const end = await restore.ended
     if (broken instanceof Refusal) throw broken
     if (end.status !== 0) throw new Refusal(`pg_restore of ${was.name}: ${complaint(end)}`)
@@ -57,7 +72,9 @@ export async function bringBack(copy, manifest, { client, bucket, key, log }) {
       const wrong = differences(was, await contentsOf(session, { sameAnswer: Object.keys(was.answers) }))
       problems.push(...wrong.map((text) => `${was.name}: ${text}`))
       const rows = Object.values(was.tables).reduce((sum, count) => sum + count, 0)
-      log(`${was.name}: ${Object.keys(was.tables).length} tables with ${rows} rows ${wrong.length ? 'DIFFER' : 'are back'}`)
+      log(
+        `${was.name}: ${Object.keys(was.tables).length} tables with ${rows} rows ${wrong.length ? 'DIFFER' : 'are back'}`,
+      )
     } finally {
       await session.close()
     }
@@ -81,7 +98,14 @@ async function withThrowaway({ start, settings, root = ROOT }, work) {
   const project = ['--project-name', name]
   // Secrets of its own, made for this run and written nowhere. The .env of the stack is not read.
   const examples = examplesOf(root).map((file) => readFileSync(file, 'utf8'))
-  const env = { ...valuesOf(merge('', examples).text), COMPOSE_DISABLE_ENV_FILE: '1', COMPOSE_PROJECT_NAME: name, COMPOSE_PROFILES: '', POSTGRES_VOLUME: 'postgres-data', POSTGRES_HOST_PORT: await freePort() }
+  const env = {
+    ...valuesOf(merge('', examples).text),
+    COMPOSE_DISABLE_ENV_FILE: '1',
+    COMPOSE_PROJECT_NAME: name,
+    COMPOSE_PROFILES: '',
+    POSTGRES_VOLUME: 'postgres-data',
+    POSTGRES_HOST_PORT: await freePort(),
+  }
   for (const same of ['POSTGRES_IMAGE', 'POSTGRES_MEMORY']) if (settings.get(same)) env[same] = settings.get(same)
   // Ctrl-C reaches the program that is running, whose end then leads to the cleaning up below. The other signals reach
   // only this process (a timer that is stopped, a terminal that is closed), so they are passed on.
@@ -103,20 +127,32 @@ async function withThrowaway({ start, settings, root = ROOT }, work) {
   process.on('SIGINT', stay)
   for (const signal of ['SIGTERM', 'SIGHUP']) process.on(signal, end)
   try {
-    const up = await finish(watched('docker', ['compose', ...project, 'up', '--detach', '--wait', '--wait-timeout', '600', 'postgres'], { env }))
+    const up = await finish(
+      watched('docker', ['compose', ...project, 'up', '--detach', '--wait', '--wait-timeout', '600', 'postgres'], {
+        env,
+      }),
+    )
     if (up.status !== 0) throw new Refusal(`the throwaway database does not start: ${complaint(up)}`)
     return await work(inside(watched, env, project))
   } finally {
     const down = await finish(start('docker', ['compose', ...project, 'down', '--volumes', '--timeout', '10'], { env }))
     process.off('SIGINT', stay)
     for (const signal of ['SIGTERM', 'SIGHUP']) process.off(signal, end)
-    if (down.status !== 0) console.error(`restore: ${name} is still there, with real data in it. Remove it: docker compose --project-name ${name} down --volumes`)
+    if (down.status !== 0)
+      console.error(
+        `restore: ${name} is still there, with real data in it. Remove it: docker compose --project-name ${name} down --volumes`,
+      )
   }
 }
 
 export async function main(argv, options = {}) {
-  const wanted = optionsOf(argv, { test: { type: 'boolean' }, 'into-new-server': { type: 'boolean' }, copy: { type: 'string' } })
-  if (Boolean(wanted.test) === Boolean(wanted['into-new-server'])) throw new Refusal('restore: say where to: --test or --into-new-server; see --help', 2)
+  const wanted = optionsOf(argv, {
+    test: { type: 'boolean' },
+    'into-new-server': { type: 'boolean' },
+    copy: { type: 'string' },
+  })
+  if (Boolean(wanted.test) === Boolean(wanted['into-new-server']))
+    throw new Refusal('restore: say where to: --test or --into-new-server; see --help', 2)
   const all = setUp(options)
   const { policy, bucket, start, now, log, settings } = all
   try {
@@ -130,7 +166,9 @@ export async function main(argv, options = {}) {
 
     let problems
     if (wanted.test) {
-      problems = await withThrowaway({ ...all, root: options.root }, (client) => bringBack(copy, manifest, { ...all, client }))
+      problems = await withThrowaway({ ...all, root: options.root }, (client) =>
+        bringBack(copy, manifest, { ...all, client }),
+      )
       const missing = policy.databases.filter(({ name }) => !manifest.databases.some((made) => made.name === name))
       problems.push(...missing.map(({ name }) => `${name} is in the policy and not in this copy`))
     } else {
@@ -139,11 +177,14 @@ export async function main(argv, options = {}) {
     }
     const minutes = (now() - started) / 60_000
     if (wanted.test) {
-      if (minutes > policy.mayTakeMinutes) problems.push(`it took ${minutes.toFixed(1)} minutes, and the policy allows ${policy.mayTakeMinutes}`)
+      if (minutes > policy.mayTakeMinutes)
+        problems.push(`it took ${minutes.toFixed(1)} minutes, and the policy allows ${policy.mayTakeMinutes}`)
       const age = wanted.copy ? null : ageProblem(copies, policy, started)
       if (age) problems.push(age)
       // A line for the table of drills in the runbook.
-      log(`| ${started.toISOString().slice(0, 16)}Z | ${copy.id} | ${minutes.toFixed(1)} min | ${problems.length ? 'failed' : 'good'} |`)
+      log(
+        `| ${started.toISOString().slice(0, 16)}Z | ${copy.id} | ${minutes.toFixed(1)} min | ${problems.length ? 'failed' : 'good'} |`,
+      )
     }
     if (problems.length) throw new Refusal(problems.join('\n  '))
     log(`restore: everything came back, after ${minutes.toFixed(1)} minutes`)

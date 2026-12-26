@@ -51,7 +51,11 @@ export async function contentsOf(session, { sameAnswer = [] }) {
   const rows = (await session.ask(COUNTS)).map((line) => /^(.*)\|(\d+)$/.exec(line).slice(1))
   const tables = Object.fromEntries(rows.map(([name, count]) => [name, Number(count)]))
   const answers = {}
-  if (rows.length) for (const question of sameAnswer) [answers[question]] = await session.ask(`select md5(coalesce(string_agg(t::text, E'\\n'), '')) from (${question}) t`)
+  if (rows.length)
+    for (const question of sameAnswer)
+      [answers[question]] = await session.ask(
+        `select md5(coalesce(string_agg(t::text, E'\\n'), '')) from (${question}) t`,
+      )
   return { tables, answers }
 }
 
@@ -60,7 +64,11 @@ export function differences(was, is) {
   const names = [...new Set([...Object.keys(was.tables), ...Object.keys(is.tables)])].sort()
   const rows = (count) => (count === undefined ? 'no table' : `${count} rows`)
   return [
-    ...names.filter((name) => was.tables[name] !== is.tables[name]).map((name) => `${name} had ${rows(was.tables[name])} and has ${rows(is.tables[name])}`),
-    ...Object.keys(was.answers).filter((question) => was.answers[question] !== is.answers[question]).map((question) => `another answer to: ${question}`),
+    ...names
+      .filter((name) => was.tables[name] !== is.tables[name])
+      .map((name) => `${name} had ${rows(was.tables[name])} and has ${rows(is.tables[name])}`),
+    ...Object.keys(was.answers)
+      .filter((question) => was.answers[question] !== is.answers[question])
+      .map((question) => `another answer to: ${question}`),
   ]
 }

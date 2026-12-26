@@ -51,7 +51,16 @@ const words = ({ status, word }) => (status ? `${status}${word ? ` "${word}"` : 
 
 /** Tries one app and gives what it did in lines. The first promise that does not hold ends it with a Refusal. */
 export async function tryApp(app, { docker, ask, now, wait, log }) {
-  const { service, port, alive, ready, needs = [], degradedWithout = [], noticesSeconds = 10, recoversSeconds = 30 } = app
+  const {
+    service,
+    port,
+    alive,
+    ready,
+    needs = [],
+    degradedWithout = [],
+    noticesSeconds = 10,
+    recoversSeconds = 30,
+  } = app
   async function say(...args) {
     const end = await docker(args)
     if (end.status !== 0) throw new Refusal(`docker ${args.join(' ')}: ${complaint(end)}`)
@@ -75,7 +84,10 @@ export async function tryApp(app, { docker, ask, now, wait, log }) {
     const [live, state] = [await answer(ask, address + alive), await answer(ask, address + ready)]
     // One lost request is the machine's; two in a row are the app's.
     silent = live.status === 200 ? 0 : silent + 1
-    if (live.status >= 500 || silent > 1) throw new Refusal(`${service}: ${alive} said ${words(live)} while a dependency was away; it has to answer as long as the process runs`)
+    if (live.status >= 500 || silent > 1)
+      throw new Refusal(
+        `${service}: ${alive} said ${words(live)} while a dependency was away; it has to answer as long as the process runs`,
+      )
     return state
   }
   /** The seconds until `good(state)`, or a refusal with what was there instead. */
@@ -85,7 +97,8 @@ export async function tryApp(app, { docker, ask, now, wait, log }) {
       const state = await look()
       const passed = (now() - begin) / 1000
       if (good(state)) return passed.toFixed(1)
-      if (passed > seconds) throw new Refusal(`${service}: ${promise} within ${seconds} s; ${ready} says ${words(state)}`)
+      if (passed > seconds)
+        throw new Refusal(`${service}: ${promise} within ${seconds} s; ${ready} says ${words(state)}`)
       await wait(EVERY_MS)
     }
   }
@@ -93,16 +106,28 @@ export async function tryApp(app, { docker, ask, now, wait, log }) {
 
   await until(recoversSeconds, isReady, 'it has to be ready before anything is tried, and was not')
   const before = await startOf(service)
-  for (const [dependency, isNeeded] of [...needs.map((name) => [name, true]), ...degradedWithout.map((name) => [name, false])]) {
-    const expected = isNeeded ? ({ status }) => status === 503 : ({ status, word }) => status === 200 && word === 'degraded'
-    const promise = isNeeded ? `without ${dependency} it has to say 503` : `without ${dependency} it has to stay ready and say "degraded"`
+  for (const [dependency, isNeeded] of [
+    ...needs.map((name) => [name, true]),
+    ...degradedWithout.map((name) => [name, false]),
+  ]) {
+    const expected = isNeeded
+      ? ({ status }) => status === 503
+      : ({ status, word }) => status === 200 && word === 'degraded'
+    const promise = isNeeded
+      ? `without ${dependency} it has to say 503`
+      : `without ${dependency} it has to stay ready and say "degraded"`
     const container = await idOf(dependency)
     try {
       await compose('stop', dependency)
-      const noticed = await until(noticesSeconds, (state) => {
-        if (!isNeeded && state.status === 503) throw new Refusal(`${service}: ${promise}, and it said 503, so nobody is sent there any more`)
-        return expected(state)
-      }, promise)
+      const noticed = await until(
+        noticesSeconds,
+        (state) => {
+          if (!isNeeded && state.status === 503)
+            throw new Refusal(`${service}: ${promise}, and it said 503, so nobody is sent there any more`)
+          return expected(state)
+        },
+        promise,
+      )
       for (const end = now() + AWAY_MS; now() < end; await wait(EVERY_MS)) {
         const state = await look()
         if (!expected(state)) throw new Refusal(`${service}: ${promise}, and it changed its mind to ${words(state)}`)
@@ -110,17 +135,21 @@ export async function tryApp(app, { docker, ask, now, wait, log }) {
       await say('start', container)
       const begin = now()
       while ((await containerOf(dependency)).Health !== 'healthy') {
-        if (now() - begin > HEALTHY_WITHIN_S * 1000) throw new Refusal(`${dependency} did not get healthy again within ${HEALTHY_WITHIN_S} s`)
+        if (now() - begin > HEALTHY_WITHIN_S * 1000)
+          throw new Refusal(`${dependency} did not get healthy again within ${HEALTHY_WITHIN_S} s`)
         await wait(EVERY_MS)
       }
       const back = await until(recoversSeconds, isReady, `with ${dependency} back it has to be ready`)
-      log(`${service} without ${dependency}: ${isNeeded ? 'not ready' : 'degraded'} after ${noticed} s, ready again ${back} s after it was back`)
+      log(
+        `${service} without ${dependency}: ${isNeeded ? 'not ready' : 'degraded'} after ${noticed} s, ready again ${back} s after it was back`,
+      )
     } finally {
       // Also after a promise that did not hold. For a container that runs it does nothing.
       await docker(['start', container])
     }
   }
-  if ((await startOf(service)) !== before) throw new Refusal(`${service} was started again on the way; it has to find its dependencies by itself`)
+  if ((await startOf(service)) !== before)
+    throw new Refusal(`${service} was started again on the way; it has to find its dependencies by itself`)
 
   const container = await idOf(service)
   try {
@@ -128,7 +157,9 @@ export async function tryApp(app, { docker, ask, now, wait, log }) {
     const { ExitCode } = await containerOf(service)
     // 143 is a program that ended by the signal itself, which many servers do on purpose once their work is finished.
     if (![0, 143].includes(ExitCode)) {
-      throw new Refusal(`${service} ended with ${ExitCode} after the stop signal${ExitCode === 137 ? ': Docker had to kill it, so its work was cut off' : ''}`)
+      throw new Refusal(
+        `${service} ended with ${ExitCode} after the stop signal${ExitCode === 137 ? ': Docker had to kill it, so its work was cut off' : ''}`,
+      )
     }
   } finally {
     await docker(['start', container])
@@ -138,10 +169,13 @@ export async function tryApp(app, { docker, ask, now, wait, log }) {
   log(`${service} ends cleanly after the stop signal`)
 }
 
-export async function main(argv, { root = ROOT, start = startProgram, ask = fetch, now = Date.now, wait = pause, log = console.log } = {}) {
+export async function main(
+  argv,
+  { root = ROOT, start = startProgram, ask = fetch, now = Date.now, wait = pause, log = console.log } = {},
+) {
   optionsOf(argv, {})
   const file = join(root, SETTINGS)
-  const apps = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')).stack?.smoke ?? [] : []
+  const apps = existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')).stack?.smoke ?? []) : []
   if (!apps.length) throw new Refusal(`stack-smoke: ${SETTINGS} names no app under stack.smoke`)
   const docker = (args) => finish(start('docker', args))
   for (const app of apps) {

@@ -2,10 +2,10 @@
 
 from pathlib import Path
 
-import db
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 
+import db
 from db.address import with_driver
 
 

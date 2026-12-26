@@ -13,7 +13,6 @@
 
 @custom-variant dark (&:is(.dark *));
 
-
 /* The tokens: a copy of the design of record. tests/guards/tokens.test.ts compares it with docs/design/<name>/tokens.md and
    measures the contrast. A second theme is a second block, `.dark`, with a color-scheme of its own. */
 :root {

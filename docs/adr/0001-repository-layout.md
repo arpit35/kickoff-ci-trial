@@ -16,14 +16,14 @@ Two parts with a language and a build of their own, a web app and an API, share 
 
 One repository. Every project in it stands alone in its own folder, and the root holds none.
 
-| Path | Holds |
-|---|---|
-| `frontend/` | The web app |
-| `backend/` | The API, a uv workspace |
-| `infra/` | Images, the local stack, telemetry |
-| `docs/` | Decision records, architecture, design, runbooks |
+| Path        | Holds                                                                        |
+| ----------- | ---------------------------------------------------------------------------- |
+| `frontend/` | The web app                                                                  |
+| `backend/`  | The API, a uv workspace                                                      |
+| `infra/`    | Images, the local stack, telemetry                                           |
+| `docs/`     | Decision records, architecture, design, runbooks                             |
 | `research/` | The research, the plan, the ledger and the delivery records with their tools |
-| `.claude/` | Agent definitions and project skills |
+| `.claude/`  | Agent definitions and project skills                                         |
 
 - **Each project is complete in its folder**: manifest, lockfile, tool versions, configuration, tests. Its commands run inside it. With several projects the root
   has no manifest, no lockfile and no `scripts/` folder: a script lives with what it serves.

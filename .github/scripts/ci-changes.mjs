@@ -47,7 +47,8 @@ export function plan(config, files, exists) {
     table: checks.map(({ check, no }) => [check.name, !no, no]),
     checks: checks.filter(({ no }) => !no).flatMap(({ check }) => jobsOf(check, config, exists)),
     quick: config.quick.filter((quick) => exists(quick.exists)).flatMap((quick) => quick.run),
-    stack: Boolean(stack) && exists(stack.exists) && wanted([...stack.changes, ...apps.flatMap((app) => app.changes ?? [])]),
+    stack:
+      Boolean(stack) && exists(stack.exists) && wanted([...stack.changes, ...apps.flatMap((app) => app.changes ?? [])]),
     apps,
     images: (images?.list ?? [])
       .filter((image) => exists(image.exists) && exists(image.dockerfile))
@@ -78,12 +79,17 @@ function sentenceOf(files) {
   if (!files.length) return ''
   const some = files.slice(0, 5).join(', ')
   const rest = files.length > 5 ? ` and ${files.length - 5} more` : ''
-  const how = 'Write a check for them in research/delivery/steps/, or name them with the reason under verify.notChecked in research/delivery/delivery.config.json'
+  const how =
+    'Write a check for them in research/delivery/steps/, or name them with the reason under verify.notChecked in research/delivery/delivery.config.json'
   return `No check reads ${some}${rest}. ${how}.`
 }
 
 const git = (args) => {
-  const { status, stdout } = spawnSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, windowsHide: true })
+  const { status, stdout } = spawnSync('git', args, {
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+    windowsHide: true,
+  })
   return status === 0 ? stdout : null
 }
 
@@ -109,7 +115,8 @@ export function changedFiles(event, green, runGit = git) {
   let range
   if (event === 'pull_request') range = ['HEAD^1', 'HEAD']
   // After a rewritten history the green commit is not part of this one.
-  else if (event === 'push' && green && runGit(['merge-base', '--is-ancestor', green, 'HEAD']) !== null) range = [green, 'HEAD']
+  else if (event === 'push' && green && runGit(['merge-base', '--is-ancestor', green, 'HEAD']) !== null)
+    range = [green, 'HEAD']
   else return null
   const out = runGit(['diff', '--name-only', '--no-renames', '-z', ...range])
   if (out === null) throw new Error(`git diff ${range.join('..')} failed: is the history fetched (fetch-depth: 0)?`)
@@ -130,7 +137,10 @@ export function baseOf(event, green, before, runGit = git) {
   return sha?.trim() ?? 'none'
 }
 
-export async function main(_argv, { env = process.env, root = ROOT, runGit = git, green = lastGreen, config = readConfig(root) } = {}) {
+export async function main(
+  _argv,
+  { env = process.env, root = ROOT, runGit = git, green = lastGreen, config = readConfig(root) } = {},
+) {
   const event = env.EVENT_NAME ?? ''
   const exists = (path) => existsSync(join(root, path))
   const last = event === 'push' ? await green(env) : null
@@ -154,8 +164,22 @@ export async function main(_argv, { env = process.env, root = ROOT, runGit = git
       runner: config.runner,
       node: config.versions.node,
       quick,
-      security: { timeoutMinutes: config.timeoutMinutes, skip: [], blocks: ['ERROR'], ...config.security, rules: config.rules },
-      stack: { timeoutMinutes: config.timeoutMinutes, waitSeconds: 600, prepare: [], profiles: [], after: [], ...config.stack, apps },
+      security: {
+        timeoutMinutes: config.timeoutMinutes,
+        skip: [],
+        blocks: ['ERROR'],
+        ...config.security,
+        rules: config.rules,
+      },
+      stack: {
+        timeoutMinutes: config.timeoutMinutes,
+        waitSeconds: 600,
+        prepare: [],
+        profiles: [],
+        after: [],
+        ...config.stack,
+        apps,
+      },
       images: {
         timeoutMinutes: config.images?.timeoutMinutes ?? config.timeoutMinutes,
         registry: config.images?.registry ?? '',
@@ -165,12 +189,18 @@ export async function main(_argv, { env = process.env, root = ROOT, runGit = git
   const lines = Object.entries(outputs).map(([name, value]) => `${name}=${value}`)
   if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `${lines.join('\n')}\n`)
   else console.log(lines.join('\n'))
-  const why = files === null ? 'Not compared with an earlier run: everything that exists.' : `${files.length} changed files since ${base.slice(0, 9)}.`
+  const why =
+    files === null
+      ? 'Not compared with an earlier run: everything that exists.'
+      : `${files.length} changed files since ${base.slice(0, 9)}.`
   const rows = [...table, ['Local stack', stack], ['Images', images.length > 0]]
   const cells = rows.map(([name, on, no]) => `| ${name} | ${on ? 'yes' : `no${no ? `: ${no}` : ''}`} |`)
   // All of them only here, where there is room.
   const left = nobody.length ? ['', sentenceOf(nobody), '', ...nobody.slice(0, 200).map((file) => `- \`${file}\``)] : []
-  writeSummary(['### What runs', '', why, '', '| Check | Runs |', '| --- | --- |', ...cells, ...left, ''].join('\n'), env)
+  writeSummary(
+    ['### What runs', '', why, '', '| Check | Runs |', '| --- | --- |', ...cells, ...left, ''].join('\n'),
+    env,
+  )
   return 0
 }
 

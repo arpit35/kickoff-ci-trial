@@ -22,8 +22,12 @@ const TAG = 16
 
 /** The key from its setting, 64 hexadecimal digits. */
 export function readKey(text) {
-  if (!text) throw new Refusal('BACKUP_ENCRYPTION_KEY is missing: nothing is backed up unencrypted, and nothing can be read without it')
-  if (!/^[0-9a-f]{64}$/i.test(text)) throw new Refusal('BACKUP_ENCRYPTION_KEY must be 64 hexadecimal digits (openssl rand -hex 32)')
+  if (!text)
+    throw new Refusal(
+      'BACKUP_ENCRYPTION_KEY is missing: nothing is backed up unencrypted, and nothing can be read without it',
+    )
+  if (!/^[0-9a-f]{64}$/i.test(text))
+    throw new Refusal('BACKUP_ENCRYPTION_KEY must be 64 hexadecimal digits (openssl rand -hex 32)')
   return Buffer.from(text, 'hex')
 }
 
@@ -79,7 +83,9 @@ export async function* decrypt(source, key, name) {
   if (!head.subarray(0, 8).equals(WORD)) throw new Refusal(`${name} is no copy that this script made`)
   const id = head.subarray(8, 16)
   if (!id.equals(keyId(key))) {
-    throw new Refusal(`${name} was made with another key: it needs ${id.toString('hex')}, and BACKUP_ENCRYPTION_KEY is ${keyId(key).toString('hex')}`)
+    throw new Refusal(
+      `${name} was made with another key: it needs ${id.toString('hex')}, and BACKUP_ENCRYPTION_KEY is ${keyId(key).toString('hex')}`,
+    )
   }
   const own = fileKey(key, head.subarray(16, HEADER))
   async function* rest() {
@@ -90,7 +96,9 @@ export async function* decrypt(source, key, name) {
   for await (const { block, last } of blocksOf(rest(), BLOCK + TAG)) {
     const cut = Math.max(block.length - TAG, 0)
     try {
-      const decipher = createDecipheriv('aes-256-gcm', own, nonce(number++, last), { authTagLength: TAG }).setAAD(Buffer.from(name))
+      const decipher = createDecipheriv('aes-256-gcm', own, nonce(number++, last), { authTagLength: TAG }).setAAD(
+        Buffer.from(name),
+      )
       decipher.setAuthTag(block.subarray(cut))
       yield Buffer.concat([decipher.update(block.subarray(0, cut)), decipher.final()])
     } catch {
