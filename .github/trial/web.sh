@@ -21,6 +21,7 @@ expect 0 "and serves its settings" '"https://id.example.com/realms/app"' curl -f
 expect 1 "check-live finds the settings of another place, and a sign-in that is not there" "BAD  sign-in" node infra/docker/check-live.mjs --url http://127.0.0.1:8080
 docker rm --force try-web > /dev/null
 real -d -p 127.0.0.1:8080:8080 -e WEB_ENVIRONMENT=local -e WEB_HSTS= try-web > /dev/null; sleep 3
-expect 0 "with those of this place all is well" "ok   headers" node infra/docker/check-live.mjs --url http://127.0.0.1:8080 --skip api
+expect 1 "an API that nothing leads to is found, although nginx says 200" "BAD  api: http://127.0.0.1:8080/api/readyz answers with a page" node infra/docker/check-live.mjs --url http://127.0.0.1:8080
+expect 0 "but for the API, all is well with the settings of this place" "ok   headers" node infra/docker/check-live.mjs --url http://127.0.0.1:8080 --skip api
 docker rm --force try-web > /dev/null
 end
