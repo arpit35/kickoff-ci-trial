@@ -7,4 +7,4 @@ A good entry says what you can do, not what was built: "You can bring back a del
 
 ## Next version
 
-Nothing yet.
+- You can add habits to a list, and a second page says whom you can ask.
