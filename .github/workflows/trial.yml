@@ -1,0 +1,35 @@
+# Not part of the project set-up. It tries an exception of the secret scan beside the settings, which it does not change.
+name: Trial
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  trial:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: The history with the exception, and a real secret in the same file
+        run: |
+          image=$(sed -n 's/^  GITLEAKS_IMAGE: //p' .github/workflows/security.yml)
+          scan() { docker run --rm -v "$PWD:/repo:ro" "$image" git /repo --config "/repo/$1" --redact --no-banner --verbose; }
+          scan .github/scanners/gitleaks.toml && { echo 'without it: green, so it is not needed'; exit 1; }
+          scan .github/trial/exception.toml
+          git config user.name trial; git config user.email trial@example.test
+          word="$(openssl rand -hex 16)"
+          echo "curl -u \"admin:$word\" https://example.test" >> .github/trial/watch.sh
+          git add --all; git commit --quiet --message 'A secret'
+          if scan .github/trial/exception.toml; then echo 'the exception lets a real secret through'; exit 1; fi
+          echo 'the exception holds for the old lines alone'

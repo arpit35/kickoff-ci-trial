@@ -1,0 +1,13 @@
+title = "Secret scan"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "curl-auth-user"
+
+[[rules.allowlists]]
+description = "A command that reads the password from .env when it runs, no secret: two old commits of a trial. Agreed by the owner on YYYY-MM-DD"
+condition = "AND"
+paths = ['''^\.github/trial/watch\.sh$''']
+regexes = ['''^"?admin:\$\(''']
