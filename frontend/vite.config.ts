@@ -4,9 +4,9 @@ import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
-import { devPort, previewPort } from './ports'
-import { APP_ROOT } from './scripts/lib/app-root'
-import { webImage } from './scripts/lib/web-image'
+import { devPort, previewPort } from './ports.ts'
+import { APP_ROOT } from './scripts/lib/app-root.ts'
+import { webImage } from './scripts/lib/web-image.ts'
 
 export default defineConfig({
   root: APP_ROOT,

@@ -16,7 +16,7 @@ describe('the folder that the bundler starts in', () => {
   })
 
   it('is the one in vite.config.ts', () => {
-    expect(app.root, "vite.config.ts needs `root: APP_ROOT` from './scripts/lib/app-root'").toBe(APP_ROOT)
+    expect(app.root, "vite.config.ts needs `root: APP_ROOT` from './scripts/lib/app-root.ts'").toBe(APP_ROOT)
   })
 
   it('has one name, whatever way leads to it', () => {
