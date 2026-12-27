@@ -19,7 +19,7 @@ def test_the_server_listens_where_compose_expects_it(monkeypatch: pytest.MonkeyP
     main.main()
     [(app, options)] = started
     assert (app.title, options["port"]) == ("Tidepool", 8000)
-    # Longer than a client (5 s) or a load balancer (60 s) keeps one, or a request sent as it closes is lost.
+    # Longer than its callers keep one: a load balancer does for up to a minute.
     assert options["timeout_keep_alive"] == 75
 
 
