@@ -11,7 +11,8 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 
-import { linesOf, optionsOf, readSettings, Refusal, runMain, runProgram } from './common.mjs'
+import { startPlan } from '../../research/delivery/tools/lib/spawn.mjs'
+import { linesOf, optionsOf, readSettings, Refusal, runMain, runProgram, SETTINGS } from './common.mjs'
 import { variablesOf } from './compose-lint.mjs'
 import { examplesOf, merge, ROOT, valuesOf } from './init-env.mjs'
 import { composeTexts, showLogs, stackAt, start, toolProblems } from './stack-docker.mjs'
@@ -75,6 +76,17 @@ export function sharedWith(model, project, ports) {
   ]
 }
 
+/**
+ * The words of a command as the settings write it, or null when only a shell could read it. CI has bash and Windows has
+ * cmd.exe, which take the same line for two things, so nothing here goes through a shell.
+ */
+export function wordsOf(line) {
+  const word = /(?:"[^"$`\\]*"|'[^']*'|[^\s"'`$|&;<>()*?\\])+/g
+  const words = line.match(word) ?? []
+  const isPlain = line.replace(word, '').trim() === '' && !/^\w+=/.test(words[0] ?? '=')
+  return isPlain && words.length ? words.map((one) => one.replace(/"([^"]*)"|'([^']*)'/g, '$1$2')) : null
+}
+
 /** The address of an app with the port it has in this stack. */
 export function movedUrl(url, defaults, ports) {
   const address = new URL(url)
@@ -108,6 +120,13 @@ export async function main(
   optionsOf(argv, {})
   if (!existsSync(join(root, 'compose.yaml')))
     throw new Refusal('stack-try: there is no compose.yaml in the root of this repository', 2)
+  const { stack: { profiles = [], apps = [], prepare = [], after = [], waitSeconds = 600 } = {} } = readSettings(root)
+  const unread = [...prepare, ...after].find((line) => !wordsOf(line))
+  if (unread !== undefined)
+    throw new Refusal(
+      `stack-try: "${unread}" in ${SETTINGS} needs a shell, and each system has another one. Put it into a script, and name that there`,
+      2,
+    )
   const [problem] = toolProblems(run)
   if (problem) throw new Refusal(`stack-try: ${problem}`)
 
@@ -136,14 +155,14 @@ export async function main(
       `stack-try: nothing was started, because this stack would not be apart from yours:\n${shared.map((line) => `  ${line}`).join('\n')}`,
     )
 
-  const { stack: { profiles = [], apps = [], prepare = [], after = [], waitSeconds = 600 } = {} } = readSettings(root)
   const ready = apps.filter((app) => existsSync(join(root, app.exists)))
   // The images go too, and Docker keeps the layers they were built from.
   const takeAway = (options) =>
     stack.compose(['--profile', '*', 'down', '--volumes', '--remove-orphans', '--rmi', 'local'], options)
   const command = (line) => {
     say(`stack-try: ${line}`)
-    return run(line, [], { cwd: root, env: own, shell: true, show: true }).ok
+    const { file, args, options } = startPlan(wordsOf(line), { cwd: root })
+    return run(file, args, { cwd: root, env: own, show: true, ...options }).ok
   }
   /** Asks every app, then runs what follows: what went wrong, one sentence each. */
   async function lookAt(running) {
