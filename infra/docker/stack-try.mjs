@@ -10,6 +10,7 @@
 // Docker's build cache, so that the next try is a short one.
 import { existsSync, readFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
+import { setTimeout as pause } from 'node:timers/promises'
 
 import { startPlan } from '../../research/delivery/tools/lib/spawn.mjs'
 import { linesOf, optionsOf, readSettings, Refusal, runMain, runProgram, SETTINGS } from './common.mjs'
@@ -28,6 +29,8 @@ It needs Docker, the memory of a second stack and, the first time, minutes for t
 /** Above the ports of the usual services and of the lanes, below those that a system gives out by itself (32768 on Linux). */
 const PORTS = { first: 28_000, last: 32_767 }
 const ANSWERS_WITHIN_MS = 10_000
+/** Ctrl+C ends the program that runs now. This script waited for that program, and hears of it only when it waits itself. */
+const SIGNAL_ARRIVES_MS = 50
 
 /** The project's own name: the default of COMPOSE_PROJECT_NAME, else the name in compose.yaml, else the folder's. */
 function nameOf(root, defaults) {
@@ -164,6 +167,10 @@ export async function main(
     const { file, args, options } = startPlan(wordsOf(line), { cwd: root })
     return run(file, args, { cwd: root, env: own, show: true, ...options }).ok
   }
+  let isStopped = false
+  /** After Ctrl+C nothing more is started, but this script goes on to its end and takes the stack away. */
+  const onStop = () => (isStopped = true)
+  const wasStopped = async () => (await pause(SIGNAL_ARRIVES_MS), isStopped)
   /** Asks every app, then runs what follows: what went wrong, one sentence each. */
   async function lookAt(running) {
     // A stack without anything in it would be green for ever.
@@ -176,20 +183,18 @@ export async function main(
       say(`stack-try: ${service} ${complaint ?? 'is ready'} at ${address}`)
       if (complaint) wrong.push(`${service} ${complaint}`)
     }
-    wrong.push(...after.filter((line) => !command(line)).map((line) => `${line} failed`))
+    for (const line of after) if (!(await wasStopped()) && !command(line)) wrong.push(`${line} failed`)
     if (wrong.length)
       showLogs(
         stack,
         ready.map(({ service }) => service),
         say,
       )
-    else say(`stack-try: it starts from nothing: ${running.join(', ')}`)
+    else if (!isStopped) say(`stack-try: it starts from nothing: ${running.join(', ')}`)
     return wrong
   }
   const failed = []
-  /** Ctrl+C reaches the program that runs now; this script goes on to the end and takes the stack away. */
-  const goOn = () => failed.push('it was stopped')
-  for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, goOn)
+  for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, onStop)
   try {
     takeAway() // what a try that was ended half-way left behind
     // The .env that CI writes first is what `own` holds here.
@@ -197,7 +202,7 @@ export async function main(
     if (unprepared) failed.push(`${unprepared} failed`)
     else if (!start({ stack, profiles, apps: ready.map(({ service }) => service), waitSeconds, say }))
       failed.push('it did not start')
-    else
+    else if (!(await wasStopped()))
       failed.push(
         ...(await lookAt(
           stack
@@ -207,12 +212,14 @@ export async function main(
         )),
       )
   } finally {
+    // What failed after Ctrl+C failed because of it.
+    if (await wasStopped()) failed.splice(0, failed.length, 'it was stopped')
     const { ok, err } = takeAway()
     if (!ok)
       failed.push(
         `its containers may still be there (${linesOf(err).at(-1) ?? 'Docker did not say why'}): docker compose -p ${project} down --volumes`,
       )
-    for (const signal of ['SIGINT', 'SIGTERM']) process.removeListener(signal, goOn)
+    for (const signal of ['SIGINT', 'SIGTERM']) process.removeListener(signal, onStop)
   }
   if (failed.length) throw new Refusal(`stack-try: ${failed.join('; ')}`)
   return 0

@@ -173,6 +173,27 @@ describe('a stack that does not start', () => {
     assert.ok(it.did().includes('docker compose --profile * logs --tail 50 --no-color api'))
   })
 
+  for (const [when, at] of [
+    ['while the services start', / core up /],
+    ['while a command of the running stack goes on', /^node smoke/],
+  ])
+    it(`is taken away after Ctrl+C ${when}, and says that it was stopped`, async () => {
+      const it = machine({ fails: at })
+      // The program that runs ends by the same Ctrl+C, and the script hears of it only when it waits for something.
+      const run = (command, args, options) => {
+        const answer = it.run(command, args, options)
+        if (!answer.ok) setImmediate(() => process.emit('SIGINT'))
+        return answer
+      }
+      const settings = JSON.stringify({ stack: { ...STACK, after: ['node smoke.mjs', 'node more.mjs'] } })
+      const { code, said } = await tryIt(repo({ [SETTINGS]: settings }), { run })
+      assert.equal(code, 1)
+      assert.match(said, /^stack-try: it was stopped$/m)
+      assert.equal(it.did().at(-1), DOWN)
+      assert.ok(!it.did().includes('node more.mjs'), 'nothing more is started')
+      assert.equal(process.listenerCount('SIGINT'), 0)
+    })
+
   it('is red when nothing runs at all, instead of green for ever', async () => {
     const { code, said } = await tryIt(repo(), machine({ rows: [] }))
     assert.equal(code, 1)

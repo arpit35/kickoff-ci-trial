@@ -9,7 +9,7 @@ expect 0 "the app opens, and axe finds nothing" "passed" pnpm --dir frontend exe
 WEB=(--dockerfile infra/docker/web.Dockerfile --files "frontend/src/**" "frontend/*.ts")
 expect 0 "the web image gets what it imports" - node research/delivery/tools/image-imports.mjs "${WEB[@]}"
 expect 0 "the server's image too" - node research/delivery/tools/image-imports.mjs --dockerfile infra/docker/api.Dockerfile --files "backend/{apps,libs}/*/src/**/*.py"
-mkdir -p shared && echo 'export const price = 3' > shared/price.ts
-echo "import '../../shared/price'" >> frontend/src/main.tsx
-expect 1 "an import from a folder that the image does not get" "shared/price.ts" node research/delivery/tools/image-imports.mjs "${WEB[@]}"
+mkdir -p rules && echo 'export const price = 3' > rules/price.ts
+echo "import '../../rules/price'" >> frontend/src/main.tsx
+expect 1 "an import from a folder that the image does not get" "rules/price.ts" node research/delivery/tools/image-imports.mjs "${WEB[@]}"
 end
