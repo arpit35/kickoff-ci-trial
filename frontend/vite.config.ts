@@ -1,4 +1,3 @@
-import { realpathSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 import tailwindcss from '@tailwindcss/vite'
@@ -6,14 +5,13 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
 import { devPort, previewPort } from './ports'
+import { APP_ROOT } from './scripts/lib/app-root'
 import { webImage } from './scripts/lib/web-image'
 
-const root = realpathSync.native(import.meta.dirname)
-
 export default defineConfig({
-  root,
+  root: APP_ROOT,
   plugins: [webImage(), react(), tailwindcss()],
-  resolve: { alias: { '@': resolve(root, 'src') } },
+  resolve: { alias: { '@': resolve(APP_ROOT, 'src') } },
   server: { port: devPort(), strictPort: true },
   preview: { port: previewPort(), strictPort: true },
   build: { manifest: true },

@@ -117,6 +117,7 @@ Secrets live in `.env`, which git ignores, and in the deployment's secret store,
 | `*_PASSWORD`, `*_KEY`, `*_KEY_ID`    | `compose.yaml` | made by `init-env.mjs` | The secrets of the local stack  |
 | `*_HOST_PORT`, `*_MEMORY`, `*_IMAGE` | `compose.yaml` | in `.env.example`      | Ports, memory limits and images |
 | `DATABASE_URL`, `VALKEY_URL`         | `backend/`     | none                   | The database and the cache      |
+| `IDLE_CONNECTION_SECONDS`            | `backend/`     | `75`                   | Keeps an idle connection open   |
 | `VITE_SUPPORT_ADDRESS`               | `frontend/`    | `help@example.com`     | What support answers to         |
 
 ## Services and ports

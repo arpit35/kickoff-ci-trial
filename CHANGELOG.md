@@ -14,6 +14,7 @@ enough: the detail is in the slice's report.
 ### Changed
 
 - M0, tools: the project's set-up is version 1.4.0; a slice runs only its own tests, and `verify.mjs --checkpoint` runs all of them every few slices.
+- M0, API: an idle connection stays open for 75 seconds (`IDLE_CONNECTION_SECONDS`), so that no request is lost as it closes.
 
 ### Fixed
 
