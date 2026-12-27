@@ -3,7 +3,7 @@ import { describe, it } from 'node:test'
 
 import { decide, expected, JOBS, main } from './ci-gate.mjs'
 import { UsageError } from './shared.mjs'
-import { capture, ownWorkflows } from './testing.mjs'
+import { capture, ownSettings, ownWorkflows } from './testing.mjs'
 import { parseYaml } from './workflow-yaml.mjs'
 
 const none = { checks: 'false', stack: 'false', images: 'false', publish: 'false', unread: '""' }
@@ -67,14 +67,18 @@ describe('the gate', () => {
     assert.deepEqual(decide(needs({ ...rest, checks, unread: '' })).problems.length, 1)
   })
 
-  it('is red for a job that only one of the two lists knows', () => {
-    const context = needs(none)
-    delete context['compose-smoke']
-    context.extra = { result: 'success', outputs: {} }
-    assert.deepEqual(decide(context).problems, [
-      'extra: is not in ci-gate.mjs (JOBS)',
-      'compose-smoke: ci-gate does not need it in ci.yml',
+  it('is red for a job that is not in its table, and for one that had to run and is not in ci.yml', () => {
+    const without = (outputs) => {
+      const { 'compose-smoke': _, ...context } = needs(outputs)
+      return context
+    }
+    const extra = { ...needs(none), extra: { result: 'success', outputs: {} } }
+    assert.deepEqual(decide(extra).problems, ['extra: is not in ci-gate.mjs (JOBS)'])
+    assert.deepEqual(decide(without({ ...none, stack: 'true' })).problems, [
+      'compose-smoke: had to run, but ci-gate does not need it in ci.yml',
     ])
+    // A project without a local stack has no such job, and nothing ever asks for it.
+    assert.deepEqual(decide(without(none)).problems, [])
   })
 })
 
@@ -103,14 +107,35 @@ describe('ci.yml', () => {
     )
   })
 
-  it('has exactly the jobs of the table, and the gate waits for all of them', () => {
-    assert.deepEqual(Object.keys(others).sort(), Object.keys(JOBS).sort())
-    assert.deepEqual([...gate.needs].sort(), Object.keys(JOBS).sort())
+  it('has no job that the table does not know, and the gate waits for all of them', () => {
+    assert.deepEqual(
+      Object.keys(others).filter((name) => !JOBS[name]),
+      [],
+    )
+    assert.deepEqual([...gate.needs].sort(), Object.keys(others).sort())
     assert.equal(gate.if, 'always()')
   })
 
+  it('has every job that the settings of this repository can ask for', () => {
+    const { config } = ownSettings()
+    const asked = [
+      'changes',
+      'security',
+      ...(config.checks.length ? ['checks'] : []),
+      ...(config.stack ? ['compose-smoke'] : []),
+    ]
+    if (config.images?.list.length) asked.push('images')
+    assert.deepEqual(
+      asked.filter((name) => !others[name]),
+      [],
+    )
+    // Publishing can be asked for only where its job is.
+    const hands = JSON.stringify(jobs.changes).includes('vars.PUBLISH_IMAGES')
+    assert.equal(hands, Boolean(others['images-publish']))
+  })
+
   it('runs each job on the outputs that the table names', () => {
-    for (const [name, { always, on = [], off = [] }] of Object.entries(JOBS)) {
+    for (const [name, { always, on = [], off = [] }] of Object.entries(JOBS).filter(([name]) => others[name])) {
       const condition = others[name].if
       if (always) assert.equal(condition, undefined, name)
       for (const output of on)

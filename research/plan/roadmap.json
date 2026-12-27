@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-26T08:18:10.543Z",
+  "generated": "2026-12-27T14:37:06.181Z",
   "project": {
     "name": "Tidepool",
     "slug": "tidepool",
@@ -19,11 +19,59 @@
       "order": 1,
       "purpose": "Holds the habits of a group.",
       "whoUsesIt": "Everybody in the group.",
-      "route": "/",
-      "regions": [
-        "The header",
-        "The list",
-        "The button"
+      "screens": [
+        {
+          "id": "list",
+          "name": "The list",
+          "route": "/",
+          "access": "Everybody.",
+          "states": [
+            "empty"
+          ],
+          "regions": [
+            {
+              "name": "The way to the other page",
+              "at": "top",
+              "featureIds": [],
+              "opens": "about"
+            },
+            {
+              "name": "The habits, each with its name",
+              "at": "center",
+              "featureIds": [
+                "LST-01"
+              ]
+            },
+            {
+              "name": "The button that adds one",
+              "at": "center",
+              "featureIds": [
+                "LST-01"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "about",
+          "name": "About",
+          "route": "/about",
+          "access": "Everybody.",
+          "regions": [
+            {
+              "name": "The way back to the list",
+              "at": "top",
+              "featureIds": [],
+              "opens": "list"
+            },
+            {
+              "name": "Whom to ask, with the address",
+              "at": "center",
+              "featureIds": [
+                "LST-02"
+              ]
+            }
+          ]
+        }
       ]
     }
   ],
@@ -195,6 +243,10 @@
         "The headers of the pages."
       ],
       "uiTooling": "app",
+      "drawings": [
+        "LST/list",
+        "LST/about"
+      ],
       "decisionRefs": [
         "D01"
       ],

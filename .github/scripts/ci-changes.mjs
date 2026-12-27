@@ -16,7 +16,7 @@ import { spawnSync } from 'node:child_process'
 import { appendFileSync, existsSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
-import { jobsOf, matcher, readConfig, touches } from './ci-config.mjs'
+import { jobsOf, matcher, readConfig, SLOW, touches } from './ci-config.mjs'
 import { ROOT, run, slashes, walk, writeSummary } from './shared.mjs'
 
 const HELP = `
@@ -27,17 +27,19 @@ branch was at) and GITHUB_TOKEN from the environment, and the settings that ci-c
 $GITHUB_OUTPUT and a table to the job's summary; without GitHub it prints both, which shows what a push would run.
 `
 
-/** What security.yml reads on every run: CI itself, and the plan with its records and tools. */
+/** What security.yml reads: CI itself, and the plan with its records and tools. */
 const ALWAYS_READ = ['.github/**', 'research/**']
 
 /**
- * What runs: the lists of jobs, images and apps, ready for a workflow's matrix. `files` is the list of changed paths,
+ * What runs: the lists of jobs, images and apps, ready for a workflow's matrix, and which of the slow checks of
+ * security.yml. `files` is the list of changed paths,
  * or null when the run is not a diff; `exists(path)` tells whether a file is in the repository.
  */
 export function plan(config, files, exists) {
   const all = files === null || touches(files, config.runsEverything)
   const wanted = (globs) => all || touches(files, globs)
   const { stack, images } = config
+  const { when = {} } = config.security ?? {}
   const checks = config.checks.map((check) => {
     const no = wanted([...check.changes, ...(check.alsoOn ?? [])]) ? '' : 'none of its files changed'
     return { check, no: exists(check.exists) ? no : `${check.exists} does not exist` }
@@ -46,6 +48,7 @@ export function plan(config, files, exists) {
   return {
     table: checks.map(({ check, no }) => [check.name, !no, no]),
     checks: checks.filter(({ no }) => !no).flatMap(({ check }) => jobsOf(check, config, exists)),
+    slow: Object.fromEntries(SLOW.map((name) => [name, !when[name] || wanted(when[name])])),
     quick: config.quick.filter((quick) => exists(quick.exists)).flatMap((quick) => quick.run),
     stack:
       Boolean(stack) && exists(stack.exists) && wanted([...stack.changes, ...apps.flatMap((app) => app.changes ?? [])]),
@@ -146,7 +149,7 @@ export async function main(
   const last = event === 'push' ? await green(env) : null
   const files = changedFiles(event, last, runGit)
   const base = baseOf(event, last, env.BEFORE, runGit)
-  const { table, checks, quick, stack, apps, images } = plan(config, files, exists)
+  const { table, checks, slow, quick, stack, apps, images } = plan(config, files, exists)
   const nobody = unread(config, files ?? walk(root, () => true).map((file) => slashes(relative(root, file))), exists)
   const outputs = {
     base,
@@ -170,6 +173,7 @@ export async function main(
         blocks: ['ERROR'],
         ...config.security,
         rules: config.rules,
+        when: slow,
       },
       stack: {
         timeoutMinutes: config.timeoutMinutes,
@@ -193,7 +197,8 @@ export async function main(
     files === null
       ? 'Not compared with an earlier run: everything that exists.'
       : `${files.length} changed files since ${base.slice(0, 9)}.`
-  const rows = [...table, ['Local stack', stack], ['Images', images.length > 0]]
+  const tied = Object.keys(config.security?.when ?? {}).map((name) => [`Security: ${name}`, slow[name]])
+  const rows = [...table, ...tied, ['Local stack', stack], ['Images', images.length > 0]]
   const cells = rows.map(([name, on, no]) => `| ${name} | ${on ? 'yes' : `no${no ? `: ${no}` : ''}`} |`)
   // All of them only here, where there is room.
   const left = nobody.length ? ['', sentenceOf(nobody), '', ...nobody.slice(0, 200).map((file) => `- \`${file}\``)] : []

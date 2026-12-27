@@ -6,12 +6,93 @@
       "order": 1,
       "purpose": "Holds the habits of a group.",
       "whoUsesIt": "Everybody in the group.",
-      "route": "/",
-      "regions": [
-        "The header",
-        "The list",
-        "The button"
+      "screens": [
+        {
+          "id": "list",
+          "name": "The list",
+          "route": "/",
+          "access": "Everybody.",
+          "states": [
+            "empty"
+          ],
+          "regions": [
+            {
+              "name": "The way to the other page",
+              "at": "top",
+              "featureIds": [],
+              "opens": "about"
+            },
+            {
+              "name": "The habits, each with its name",
+              "at": "center",
+              "featureIds": [
+                "LST-01"
+              ]
+            },
+            {
+              "name": "The button that adds one",
+              "at": "center",
+              "featureIds": [
+                "LST-01"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "about",
+          "name": "About",
+          "route": "/about",
+          "access": "Everybody.",
+          "regions": [
+            {
+              "name": "The way back to the list",
+              "at": "top",
+              "featureIds": [],
+              "opens": "list"
+            },
+            {
+              "name": "Whom to ask, with the address",
+              "at": "center",
+              "featureIds": [
+                "LST-02"
+              ]
+            }
+          ]
+        }
       ]
+    }
+  ],
+  "system": [
+    {
+      "id": "app",
+      "name": "The app",
+      "kind": "app",
+      "what": "What people open in their browser.",
+      "calls": [
+        {
+          "to": "api",
+          "what": "asks whether it is there"
+        }
+      ]
+    },
+    {
+      "id": "api",
+      "name": "The server",
+      "kind": "service",
+      "what": "Answers the app and keeps what has to last.",
+      "calls": [
+        {
+          "to": "store",
+          "what": "reads and writes"
+        }
+      ]
+    },
+    {
+      "id": "store",
+      "name": "The database",
+      "kind": "store",
+      "what": "Holds the data.",
+      "calls": []
     }
   ],
   "visionDeferred": [

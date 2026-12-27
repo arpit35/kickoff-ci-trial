@@ -55,6 +55,10 @@
         "The headers of the pages."
       ],
       "uiTooling": "app",
+      "drawings": [
+        "LST/list",
+        "LST/about"
+      ],
       "decisionRefs": [
         "D01"
       ],

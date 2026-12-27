@@ -32,7 +32,7 @@ docker compose exec postgres psql -U monitor -d app
 
 ### What to do
 
-- **It came with a release:** go back: `docs/runbooks/release.md`, "Going back".
+- **It came with a release:** go back to the version before.
 - **Too many instances or too large a pool:** make the pool smaller. That is quick, and more connections do not make a database faster.
 - **The server is really too small:** raise `max_connections` in `compose.yaml` together with `POSTGRES_MEMORY`. That needs a restart of the database.
 

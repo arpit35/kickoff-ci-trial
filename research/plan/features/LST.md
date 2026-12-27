@@ -4,7 +4,14 @@
 
 Holds the habits of a group.
 
-Used by: Everybody in the group. Address: `/`. Parts: The header, The list, The button.
+Used by: Everybody in the group.
+
+## Screens
+
+| Screen | Name | Address | Who gets in | States | Parts and their features |
+| --- | --- | --- | --- | --- | --- |
+| LST/list | The list | / | Everybody. | empty | The way to the other page; The habits, each with its name: LST-01; The button that adds one: LST-01 |
+| LST/about | About | /about | Everybody. |  | The way back to the list; Whom to ask, with the address: LST-02 |
 
 ## LST-01 Add a habit
 

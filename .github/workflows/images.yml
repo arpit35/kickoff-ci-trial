@@ -1,8 +1,8 @@
-# Builds the images of Tidepool, checks each one, and publishes it only when it is asked to.
+# Builds the images of Tidepool and checks each one.
 #
-# - Without `publish` an image is built, checked and scanned on the runner and then thrown away. Nothing leaves it.
-# - With `publish` the image is pushed by its digest, pulled back, given the same checks, and only then signed and tagged.
-#   An image that failed a check never gets a name that somebody could deploy.
+# - An image is built and checked on the runner and then thrown away. Nothing leaves it.
+# - Only with `publish` is it kept: pushed by its digest, pulled back, given the same checks, and only then signed and
+#   tagged. An image that failed a check never gets a name that somebody could deploy.
 # - Publishing waits for the owner: set the repository variable PUBLISH_IMAGES to true. Signing without a key of our own
 #   (Sigstore "keyless") writes the repository's name and the image's digest into a public log, also for a private
 #   repository. The owner has to know that before the first time.
@@ -162,10 +162,12 @@ jobs:
           key: trivy-${{ steps.day.outputs.day }}
           restore-keys: trivy-
       # The scanner gets the image as a file, not the Docker socket, which would give it the whole runner.
-      - name: Scan it
+      - name: Hand the image to the scanner
         run: |
           mkdir -p ~/.cache/trivy "$RUNNER_TEMP/image"
           docker save under-test:latest -o "$RUNNER_TEMP/image/image.tar"
+      - name: Scan it
+        run: |
           docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo:ro" -w /repo \
             -v "$RUNNER_TEMP/image:/scan" -v "$HOME/.cache/trivy:/cache" "$TRIVY_IMAGE" \
             image --cache-dir /cache --config .github/scanners/trivy.yaml --scanners vuln --input /scan/image.tar

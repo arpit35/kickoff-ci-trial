@@ -14,7 +14,7 @@ The commands are for the local stack. For a server of your own choose its Docker
 | ---------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | `web`      | The page does not open                                                       | `docker compose logs --tail 50 web`                                           |
 | `api`      | The page opens, and everything in it fails                                   | `docker compose logs --tail 50 api`                                           |
-| `postgres` | The same, and nobody can sign in                                             | [database.md](database.md)                                                    |
+| `postgres` | Everything fails, sign-in too                                                | [database.md](database.md)                                                    |
 | `valkey`   | Later things do not happen: emails, imports, other jobs. Limits do not count | [database.md](database.md#cachememoryhigh)                                    |
 | `storage`  | Files cannot be opened or sent                                               | `docker compose logs --tail 50 storage`; elsewhere the provider's status page |
 | `keycloak` | Whoever is signed in goes on for some minutes; nobody else gets in           | `docs/runbooks/sign-in-failures.md`                                           |
@@ -37,11 +37,12 @@ The commands are for the local stack. For a server of your own choose its Docker
 - **A setting or a secret is missing or wrong:** the last lines name it. It came with a release or with a change in the secret store. Put the old value back.
 - **It reached its memory limit:** start it again (`docker compose up -d <service>`), and look at its curve before you raise the limit. A leak only takes longer then.
 - **It waits for another part:** that one is the fault. Start with it.
-- **The machine itself is gone:** a new one, `release.mjs` for the version that ran, and the newest backup when the data went with it. This needs the owner.
+- **The machine itself is gone:** a new one, the version that ran, and the newest backup when the data went with it. This needs the owner.
 
 ### When it is over
 
-The alert resolves within a minute, and `node infra/docker/check-live.mjs --url <address>` says that all is well. Write down why nothing caught it before.
+The alert resolves within a minute. Write down why nothing caught it before.
+`node infra/docker/check-live.mjs --url <address>` looks from outside, and says whether all is well.
 
 ## ServerErrorsHigh
 
@@ -87,7 +88,7 @@ The share is below the limit again. An error that people could cause themselves 
 
 **Alert:** the collector has said nothing for five minutes, or the store does not answer.
 
-**Impact:** nobody notices, and that is the danger: until this is mended, no other alert can fire. Look at the product yourself now: `node infra/docker/check-live.mjs --url <address>`.
+**Impact:** nobody notices, and that is the danger: until this is mended, no other alert can fire. Look at the product yourself now, from outside.
 
 ### First checks
 

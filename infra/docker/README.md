@@ -12,9 +12,13 @@ docker compose --profile '*' ps
 docker compose --profile app watch    # builds our own images again after each change, and starts them
 node infra/docker/stack.mjs down      # stops everything and keeps the data
 node infra/docker/stack.mjs reset     # lists the data it would delete, and stops there
+node infra/docker/stack-try.mjs       # does it still start from nothing? a second stack, tried and taken away again
 ```
 
 `reset --confirm <project name>` deletes the data of this stack and of no other. That needs the owner's yes, like every other deletion. `down --volumes` asks nobody, so leave it alone.
+
+**What an agent may do here.** It starts Docker when Docker is off, and starts and stops the containers of this project. It needs the owner's yes, each time, to restart, stop, update or reconfigure Docker, for any `prune`, for `down --volumes`, and for anything of another project. An agent that finds Docker broken reports what
+it saw and repairs nothing.
 
 | Service          | Profile         | Address on this machine | What it stands for in production                                                   |
 | ---------------- | --------------- | ----------------------- | ---------------------------------------------------------------------------------- |
@@ -26,7 +30,7 @@ node infra/docker/stack.mjs reset     # lists the data it would delete, and stop
 | `keycloak`       | auth            | `http://localhost:8180` | Keycloak, or another OpenID Connect provider                                       |
 | `migrate`        | app             |                         | The step of a deploy that changes the database                                     |
 | `api`            | app             | `http://localhost:8000` | The same image                                                                     |
-| `web`            | app             | `http://localhost:8080` | The same image; `/api` leads to `api` here                                         |
+| `web`            | app             | `http://localhost:8080` | The same image; where there is an API, `/api` leads to it here                     |
 | `pg-client`      | tools           |                         | The database's own programs. The backup scripts run them; nobody starts it by hand |
 
 Each port, memory limit and image is a variable with a default. The list with its explanations is in the root's `.env.example`, or in `env.example` here until it is merged.
@@ -49,7 +53,7 @@ reads `GIT_SHA` for the version.
   It also creates the bucket when it is missing: with its CORS rules, no public access, versions kept, and a rule that removes uploads nobody finished.
 - `/livez` answers while the process runs, whatever else is away.
 - `/readyz` answers 503 only for what the service cannot answer without: the database (away, or older than this version expects), and while it is shutting down. Otherwise it answers 200 with `{"status": "ready"}`. Without the cache that is `{"status": "degraded"}`, and still 200, because a 503 would take the whole
-  product out of service for a part it can do without: limits then count in each process, costly calls answer 503, and jobs wait in their outbox. [`stack-smoke.mjs`](#what-is-tried-on-the-running-stack) holds the API to both.
+  product out of service for a part it can do without: limits then count in each process, costly calls answer 503, and jobs wait in their outbox. `stack-smoke.mjs` holds the API to both.
 - Its settings have the names that `compose.yaml` passes: `DATABASE_URL`, `VALKEY_URL`, `STORAGE_*`, `SMTP_*`, `OIDC_*`, `WEB_ORIGIN`, and OpenTelemetry's own `OTEL_*`.
 - It writes to `/tmp` and nowhere else. After a stop signal it takes no new work and finishes what is running, within its `stop_grace_period` in `compose.yaml`.
 
@@ -59,16 +63,15 @@ reads `GIT_SHA` for the version.
 `/auth/callback`. `keycloak/app-users-0.json` adds one person for local use, `dev@example.test`, whose password is `SEED_USER_PASSWORD` in `.env`. That second file must never reach a real server. Nobody can make an account of their own
 until `registrationAllowed` in `app-realm.json` is `true`. A role that the API asks for reaches the token only when the client's scope names it (`scopeMappings`), because `fullScopeAllowed` is off: a token carries what this app needs, and not every right of the person.
 
-## What is tried on the running stack
+## Whether the stack still starts
 
-CI does this after each change of these files (`stack.after` in `research/delivery/steps/docker.ci.json`). By hand, with the stack running:
+`stack-try.mjs` starts everything once from nothing, asks each app whether it is ready, runs the commands of `stack.after`, and takes it all away again. It has a project name, ports, secrets and volumes of its own, so your stack and its data stay as they are, and it needs no key of anybody else's service. `verify.mjs`
+runs it as the step `stack-starts`: at every checkpoint and milestone, and in a slice that changed the stack. CI does the same after each change of these files. What both start is `stack` in `research/delivery/steps/docker.ci.json`.
 
-```bash
-node infra/docker/stack-smoke.mjs                # stops the database, then the cache, and looks at what the API says
-node infra/docker/keycloak/sign-in-check.mjs     # signs the local person in, and tries what has to be refused
-```
+These two are what `stack.after` names. By hand they need a running stack:
 
-Which services the first one tries, and what each can do without, is `stack.smoke` in the same file.
+- `node infra/docker/stack-smoke.mjs` stops what the API depends on and looks at what the API says. Which services it tries, and what each app can do without, is `stack.smoke` in the same file.
+- `node infra/docker/keycloak/sign-in-check.mjs` signs the local person in, and tries what has to be refused.
 
 ## Backups
 
@@ -79,8 +82,7 @@ node infra/docker/backup/backup.mjs                  # a copy of every database,
 node infra/docker/backup/restore.mjs --test          # brings it back into a throwaway database and compares
 ```
 
-The numbers (how much may be lost, how long a restore may take, how many copies stay) are in `backup/policy.json`. The real case, the schedule and what a real bucket needs are in `docs/runbooks/backup-and-restore.md`. Two others belong
-to this folder: `migration-failed.md` and `sign-in-failures.md`.
+The numbers (how much may be lost, how long a restore may take, how many copies stay) are in `backup/policy.json`. The real case, the schedule and what a real bucket needs are in `docs/runbooks/backup-and-restore.md`.
 
 ## Releasing
 
@@ -89,10 +91,9 @@ to this folder: `migration-failed.md` and `sign-in-failures.md`.
 ## Changing the stack
 
 - **Another folder name**: `APP_DIR` in the image file (or as `build.args` in `compose.yaml`), the lines with `!` in `.dockerignore`, and the paths in `research/delivery/steps/docker.json` and `docker.ci.json`.
-- **A part that this project does not have**: delete its service, its variables and its image file, and its entries in the same two files. Without sign-in also `keycloak/`,
-  `postgres/02-keycloak.sql`, the `OIDC_*` lines, the line of `sign-in-check.mjs` under `stack.after`, the database `keycloak` in `backup/policy.json` and `docs/runbooks/sign-in-failures.md`. Without an API also the line of `stack-smoke.mjs` under `stack.after`: with nothing left under `stack.smoke` it fails, because it would prove nothing.
+- **A part that this project does not have**: `pieces` in `research/kickoff.json` names what there is, and a new run of the scaffold leaves the rest out. By hand: its service, its variables, its image file, and its entries in the same two files.
 - **Another language**: keep what the image files do, whatever the language is: versions by digest, lockfile first, two stages, an ordinary user, nothing written outside `/tmp`, a health check,
-  and the service itself as the process that gets the stop signal. When its migrations are not Alembic's, `backup/policy.json` needs another question than `alembic_version`, or every backup fails.
+  and the service itself as the process that gets the stop signal. When its migrations are not Alembic's, the backups need another question than `alembic_version` in their `policy.json`, or every one fails.
 - **Another service**: use a tag with its digest (`docker buildx imagetools inspect <image>:<tag>`), a port on `127.0.0.1` with its own `*_HOST_PORT`, a memory limit, a health check, and its variables in `.env.example`.
   `node infra/docker/compose-lint.mjs` checks all of that.
 - **Another Postgres image**: a newer tag of the same major version starts on the volume you have, as long as the system below stays the same. Between the Debian and the Alpine image, or two releases of Debian, text sorts differently: the database starts, at best with a
@@ -102,9 +103,10 @@ to this folder: `migration-failed.md` and `sign-in-failures.md`.
 ## When something does not work
 
 - **"run node infra/docker/init-env.mjs"**: `.env` is missing or older than the stack. The script adds what is new and changes nothing else.
-- **"password authentication failed" after a new `.env`**: Postgres and Keycloak took their passwords when their volume was new. Put the old values back, or, with the owner's yes, start with empty volumes.
+- **"password authentication failed" after a new `.env`**: a database took its passwords when its volume was new. Put the old values back, or, with the owner's yes, start with empty volumes.
 - **`password authentication failed for user "backup"`**: the volume is older than that role. `docs/runbooks/backup-and-restore.md` has the lines that make it.
 - **A port is taken**: `stack.mjs` names who holds it. Set the variable of that port in `.env`. The first number in `docker compose ps` is the one on your machine.
 - **`web` stops at once with "check-settings: …"**: that `WEB_*` value would break the pages or open their policy. The line says what it has to be (`web/10-check-settings.envsh`).
-- **It takes minutes the first time**: the database and Keycloak write their first files. On a slow disk that is normal; `--wait` returns when they are ready.
+- **It takes minutes the first time**: databases and sign-in write their first files. On a slow disk that is normal; `--wait` returns when they are ready.
+- **A service is there one moment and gone the next**: it cannot start, and gives up after three tries (`STACK_RESTART`). `docker compose logs <service>` says why.
 - **A container stops with code 137**: it reached its memory limit, or it did not end in time after the stop signal. Look at `docker stats` before you raise the limit, because the sum has to fit into Docker's virtual machine.

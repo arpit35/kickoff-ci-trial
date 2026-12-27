@@ -12,10 +12,15 @@
 //   runner, timeoutMinutes   what a job runs on and how long it may take, unless it says otherwise. A limit bounds what
 //                            a job that hangs can cost. Three small jobs start before this file is read: when GitHub's
 //                            runners are not for you, set the repository variable CI_RUNNER as well
-//   versions                 node: for the scripts here and for a check without a versionFile
+//   versions                 node: for the scripts here and for a check without a versionFile. A .nvmrc in the root goes
+//                            before it, so that the version stands in one place
 //   runsEverything           a change in one of these files runs every check
 //   security                 folders that Semgrep skips, the severities that make the job red, and the most days an
-//                            accepted risk may last
+//                            accepted risk may last. `when` names, for the slow ones among these checks, the files whose
+//                            change starts them: `code` (Semgrep), `tools` (the tests of the delivery tools) and
+//                            `dependencies` (Trivy). One that is not named runs on every push, and so should
+//                            `dependencies`: a hole becomes known on a day when nothing changed here
+//   ownRules                 what the owner decided about CI (own-rules.test.mjs)
 //   plan, prices             the owner's GitHub plan, and what minutes cost, for minutes.mjs
 //
 // In a *.ci.json:
@@ -26,6 +31,8 @@
 //     changes                the files it reads. It runs when one of them changed
 //     alsoOn                 other files whose change starts it, although it does not really check them (a formatter)
 //     toolchain              node (with packageManager), python (uv), go, or none: the runner's own tools
+//     manifest               the package.json that names the package manager's version, when it is not in `folder`: with
+//                            one workspace for the whole repository it is in the root
 //     versionFile, lockfile  the file that pins the runtime; the lockfile, whose content names the cache
 //     cache                  a folder outside the project that is worth keeping, for example downloaded browsers
 //     install                commands that must all succeed, in order. For a language without a toolchain above they set
@@ -45,7 +52,7 @@
 //                            running stack: what only shows there, for example a sign-in, or a database that goes away
 //   images                   the registry, what every image depends on, and the images. `serves` tries a web image: the
 //                            port, a path that answers, and a header its pages must carry. `release`, and `services` and
-//                            `migrate` of an image, are for infra/docker/release.mjs
+//                            `migrate` of an image, are for the script that puts a version on a host
 //   scenarios                how e2e-matrix.yml runs a milestone's scenarios. Which systems and browsers it uses comes
 //                            from that milestone's `matrix` in the plan; {milestone} is its id. `report` is the JUnit
 //                            file that the commands write, from the root: without it nobody could prove later that a
@@ -63,6 +70,8 @@ const TOOLCHAINS = ['node', 'python', 'go', 'none']
 const PLACEHOLDERS = ['coverage', 'shard', 'browser', 'milestone']
 /** What only one file may bring. */
 const ONCE = ['stack', 'images', 'scenarios']
+/** The slow checks of security.yml, which `security.when` can tie to files. */
+export const SLOW = ['code', 'tools', 'dependencies']
 const PART_KEYS = ['module', 'about', 'versions', 'checks', 'quick', ...ONCE]
 
 const isObject = (x) => typeof x === 'object' && x !== null && !Array.isArray(x)
@@ -103,6 +112,12 @@ function generalProblems(config) {
   if (!isCount(config.timeoutMinutes)) problems.push('timeoutMinutes must be a whole number from 1')
   if (!isText(config.versions?.node)) problems.push('versions.node is missing: the scripts here run on it')
   if (!isTexts(config.runsEverything)) problems.push('runsEverything must be a list of texts')
+  const { when = {} } = config.security ?? {}
+  if (!isObject(when)) problems.push('security.when is not an object')
+  for (const [name, globs] of Object.entries(when)) {
+    if (!SLOW.includes(name)) problems.push(`security.when: there is no ${name}, only ${SLOW.join(', ')}`)
+    else if (!isTexts(globs)) problems.push(`security.when.${name} must be a list of texts`)
+  }
   const plans = Object.keys(config.prices?.included ?? {})
   if (config.prices && !plans.includes(config.plan)) problems.push(`plan is one of ${plans.join(', ')}`)
   return problems
@@ -217,6 +232,8 @@ function readJson(root, file) {
 /** The settings, joined and checked. */
 export function readConfig(root) {
   const general = readJson(root, CONFIG_FILE)
+  const pinned = existsSync(join(root, '.nvmrc')) ? readFileSync(join(root, '.nvmrc'), 'utf8').trim() : ''
+  if (pinned && isObject(general)) general.versions = { ...general.versions, node: pinned }
   const delivery = existsSync(join(root, DELIVERY_FILE)) ? readJson(root, DELIVERY_FILE) : {}
   const { config, problems } = joinParts(general, partsIn(root), delivery, stepsIn(root))
   if (problems.length) throw new UsageError(problems.join('\n'))
@@ -247,6 +264,7 @@ export function jobsOf(check, config, exists, more = {}) {
         timeoutMinutes: check.timeoutMinutes ?? config.timeoutMinutes,
         toolchain: check.toolchain,
         packageManager: check.packageManager ?? '',
+        manifest: check.manifest ?? (check.folder === '.' ? 'package.json' : `${check.folder}/package.json`),
         versionFile: pinned ? check.versionFile : '',
         nodeVersion: pinned ? '' : config.versions.node,
         uvVersion: config.versions.uv ?? '',

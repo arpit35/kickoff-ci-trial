@@ -43,11 +43,18 @@ These hold in every session, whoever runs it. The owner changes them; agents do 
 
 Clarify before non-trivial work when any of these is open: the scope (where does it stop), what the user sees and does, the shape
 of the data, where state lives, who may do what, a new setting or service. A typo, a copy tweak or a rename needs no questions.
+An agent with a brief asks only what the brief leaves open, through its report.
 
-When there is a recommended option, take it and log it in
-[`decisions-log.md`](research/delivery/decisions-log.md); do not ask. Ask the owner only about: money, accounts, credentials,
-hardware, gates, a dependency outside the approved list, an exception for a security scanner, and deleting anything the
-agents did not make. An agent with a brief asks only what the brief leaves open, through its report.
+**When there is a recommended option, take it**, log it in [`decisions-log.md`](research/delivery/decisions-log.md) and do not
+ask, nor offer it as "optional". Only these are different, and not even "you decide" covers them. Each needs the owner's yes, for
+that one thing:
+
+- money, accounts, credentials, hardware, the domain, the first commit and the first push
+- publishing or sharing anything, and writing to other people; law, tax and names
+- a dependency outside the approved list, a third-party skill or connector (MCP), a permission setting, an exception in a security scanner
+- a change of the stack or the repository's layout, and whatever the owner has claimed as theirs
+- deleting what the agents did not make: files, sections of rules, branches, stored data. First show the exact list with the reasons
+- every `GATE`
 
 ## Delivery: slices and milestones
 
@@ -94,7 +101,8 @@ The coordinator's steps, command by command, are in [`running-slices.md`](resear
 - **At the start of every session**, read it. Finish what is `in_progress`, then what is `pending` with its dependencies done.
 - Every agent writes its output as it goes and continues from a partial file. Record its ID, so that it can be resumed with its context;
   if it cannot be reached, a new one gets the same brief plus "continue from the partial report and the current diff".
-- A full context is compacted, not a reason to stop: the agent re-reads its own report and the diff, and goes on.
+- A full context is compacted, not a reason to stop or to cut slices smaller: the agent re-reads its own report and the diff, and goes on.
+- Set no timer that wakes a session to look whether work can go on: each wake reads the whole conversation again.
 - `node research/delivery/tools/watch-stuck.mjs --once` finds runs that hang and agents that a restart left behind.
 - Nothing but the owner passes a `GATE` row.
 
@@ -118,8 +126,7 @@ else needs the owner's yes by name, because each one is code, licence and attack
 The validator checks each box; the full list is section 6 of [`delivery-process.md`](research/plan/delivery-process.md). In short:
 
 - **Scope**: every acceptance criterion met and shown; nothing half-built beyond it.
-- **Code and tests**: the slice's check is green; tests written with the change at the right tier; coverage of what it wrote at or above the
-  limit in `delivery.config.json` (90% by default).
+- **Code and tests**: the slice's check is green; tests written with the change at the right tier.
 - **Security**: input checked where it comes in; errors without internals; no secret in code, logs or anything a user downloads.
   Whatever can be called checks who asks and what they may do, with a test per role.
 - **Operations**: traces and structured logs for new behaviour, an alert with a runbook where a person would act on it, timeouts on outbound
@@ -152,27 +159,25 @@ bug was there and keeps it away. The tier follows from what changed:
 
 ## Verification
 
-**A slice tests what it changed; the milestone tests everything.** Running every suite in every slice is slow and finds little that the milestone does not find.
+**A slice runs its own tests and nothing else; the milestone runs everything.** What a slice breaks in older code is found by the checkpoint run every few slices.
 One tool runs the checks, prints one JSON line per step and keeps the logs in `research/delivery/logs/` ([how it works](research/delivery/tools/README.md)):
 
-| Who              | When                             | Command after `node research/delivery/tools/verify.mjs` | What it runs                                                                                                                                                                       |
-| ---------------- | -------------------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Implementer      | once, when the slice is built    | `--slice S-NNN --own --tests <files>`                   | Its new and changed tests, repeated; the guard tests; static checks on what changed; the build; the secret scan                                                                    |
-| Validator        | once, after reviewing and fixing | `--slice S-NNN --check --specs <files>`                 | The tests related to the changed files, with coverage; the end-to-end tests of the slice and of the code that uses it; static and security checks. Shared code adds the main flows |
-| Milestone tester | one pass                         | `--slice M0 --full`, then the milestone's `matrix`      | Everything: all suites, every environment in the matrix, all scanners                                                                                                              |
+| Who              | When                             | Command after `node research/delivery/tools/verify.mjs` | What it runs                                                                                                   |
+| ---------------- | -------------------------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Implementer      | once, when the slice is built    | `--slice S-NNN --own`                                   | The tests it added or changed; static checks, secrets and static analysis of what changed; types and the build |
+| Validator        | once, after reviewing and fixing | `--slice S-NNN --check`                                 | The same, and its own tests                                                                                    |
+| Coordinator      | after every few validated slices | `--checkpoint`                                          | Every test in the slices' one environment, the build and the local stack, all scans                            |
+| Milestone tester | one pass                         | `--slice M0 --full`, then the milestone's `matrix`      | Everything, in every environment of the matrix                                                                 |
 
-- After a fix, read every failure first, fix them together, then add `--after-fix`: it runs what failed and what the fix touches. A run counts when its last line says `"final":true`.
+- After a red run read every failure first, fix them together, then add `--after-fix`. A run counts when its last line says `"final":true`.
 - A run that stopped partway is finished with `--resume`, never started again. Heavy commands take the machine lock, so two agents do not disturb each other.
-- The details (guard tests, main flows, advisories, repeats) are in section 15 of [`delivery-process.md`](research/plan/delivery-process.md); the settings are in `research/delivery/delivery.config.json`.
+- Which tests run where, and why, is section 15 of [`delivery-process.md`](research/plan/delivery-process.md); the numbers are settings in `research/delivery/delivery.config.json`.
 
 By hand, the same checks are:
 
-````bash
 ```bash
 cd frontend && pnpm install --frozen-lockfile && pnpm test:all
 cd backend && uv sync --frozen && uv run ruff check && uv run ruff format --check && uv run pyright && uv run pytest
-````
-
 ```
 
 When plan files changed, run `node research/plan/build-roadmap.mjs --strict`. When records changed, run `node research/delivery/tools/check-records.mjs`.
@@ -205,4 +210,7 @@ When plan files changed, run `node research/plan/build-roadmap.mjs --strict`. Wh
 - Don't accept a changed baseline without looking at the difference.
 - Don't mock away the thing under test to avoid the tier that would test it.
 - Don't read, print or copy a secret or a `.env` file into a report, a log or a prompt.
+
+```
+
 ```

@@ -101,7 +101,7 @@ Left out so far, because nothing needs it yet: jobs, file storage (so `migrate` 
   they run when a slice changes what they cover, and at the milestone.
 - Containers start once a run, with a memory limit; each parallel worker has its own database; an address in the environment wins (CI). A server under test asks for port 0 and prints what it
   got, because a free port that was looked for earlier may be gone.
-- Coverage has the limit set in `delivery.config.json` (90% by default), over what the slice wrote in a slice and over everything at the milestone. Name tests after the behaviour and assert what the caller gets.
+- Coverage has the limit set in `delivery.config.json` (90% by default), over everything, at the checkpoint and the milestone. Name tests after the behaviour and assert what the caller gets.
 
 ## Commands
 

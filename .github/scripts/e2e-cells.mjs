@@ -64,7 +64,10 @@ export function cellsOf({ milestone: id, systems, browsers }, plan, config, exis
     throw new UsageError('e2e-cells: scenarios.report is missing: the JUnit file that proves which tests ran')
   const milestone = plan.milestones?.find((each) => each.id === id)
   if (!milestone) throw new UsageError(`e2e-cells: ${id} is not a milestone of ${PLAN}`)
-  const { os = [], browsers: named = [] } = milestone.matrix ?? {}
+  const { os = [], browsers: named = [], leftOut = [] } = milestone.matrix ?? {}
+  // Whoever left it out had a reason, often its price, and a matrix that says both would pay for it all the same.
+  const both = leftOut.find(({ what }) => [...os, ...named].some((entry) => begins(entry, what)))
+  if (both) throw new UsageError(`e2e-cells: the matrix of ${id} names ${both.what} and leaves it out as well`)
   if (!os.length) throw new UsageError(`e2e-cells: the matrix of ${id} names no system`)
   if (!named.length && JSON.stringify([scenarios.install, scenarios.run]).includes('{browser}')) {
     throw new UsageError(`e2e-cells: the commands of the scenarios use {browser}, but the matrix of ${id} names none`)

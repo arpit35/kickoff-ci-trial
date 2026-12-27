@@ -79,7 +79,8 @@ After a migration that removed something, the version before meets a database it
 node infra/docker/release.mjs release --to <commit> --no-way-back
 ```
 
-Make a backup right before it (`node infra/docker/backup/backup.mjs`). The script then remembers this commit as the oldest one to go back to, and refuses what lies before it. When this release fails, the answer is a new release that mends it. Restoring the backup ([backup-and-restore.md](backup-and-restore.md)) loses everything written since; that is the owner's decision.
+Make a backup right before it. The script then remembers this commit as the oldest one to go back to, and refuses what lies before it. When this release fails, the answer is a new release that mends it. Restoring the backup loses everything written since; that is the owner's decision.
+The commands for both are in [backup-and-restore.md](backup-and-restore.md).
 
 ## Stuck
 

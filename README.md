@@ -56,17 +56,20 @@ uv brings Python by itself. `corepack enable pnpm` brings the package manager; n
 
 The reasons are in [ADR 0001](docs/adr/0001-repository-layout.md). Every project stands alone in its own folder, and the root holds none.
 
-| Path                        | Holds                                                                                     |
-| --------------------------- | ----------------------------------------------------------------------------------------- |
-| `frontend/`                 | The web app                                                                               |
-| `backend/`                  | The API, a uv workspace                                                                   |
-| `infra/`                    | The images, the local stack, the telemetry stack                                          |
-| `compose.yaml`              | The local stack                                                                           |
-| `docs/`                     | Decision records, architecture, design, runbooks, the data map, what is new               |
-| `research/`                 | The research, the plan, the ledger, the delivery records and their tools, the review page |
-| `.claude/`                  | Agent definitions and project skills                                                      |
-| `CLAUDE.md`, `CHANGELOG.md` | The working rules, the changes for developers                                             |
-| `.env.example`              | Every variable                                                                            |
+| Path                           | Holds                                                                                     |
+| ------------------------------ | ----------------------------------------------------------------------------------------- |
+| `frontend/`                    | The web app                                                                               |
+| `backend/`                     | The API, a uv workspace                                                                   |
+| `infra/`                       | The images, the local stack, the telemetry stack                                          |
+| `compose.yaml`                 | The local stack                                                                           |
+| `docs/`                        | Decision records, architecture, design, runbooks, the data map, what is new               |
+| `research/`                    | The research, the plan, the ledger, the delivery records and their tools, the review page |
+| `.claude/`                     | Agent definitions and project skills                                                      |
+| `CLAUDE.md`, `CHANGELOG.md`    | The working rules, the changes for developers                                             |
+| `.editorconfig`                | How editors save                                                                          |
+| `.gitattributes`, `.gitignore` | How git stores line ends, what stays out of git                                           |
+| `.vscode/`                     | Settings and extensions of the editor                                                     |
+| `.env.example`                 | Every variable                                                                            |
 
 ## Stack
 

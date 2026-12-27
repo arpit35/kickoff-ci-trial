@@ -102,6 +102,30 @@ describe('the settings', () => {
     assert.deepEqual(problems, ['research/delivery/delivery.config.json: verify.coverage is missing'])
   })
 
+  it('tie the slow security checks to files, and refuse one that does not exist', () => {
+    const problems = (when) => joinParts({ ...general, security: { when } }, {}).problems
+    assert.deepEqual(problems({ code: ['src/**'], tools: [] }), [])
+    assert.deepEqual(problems({ secrets: ['**'], code: '**' }), [
+      '.github/ci.config.json: security.when: there is no secrets, only code, tools, dependencies',
+      '.github/ci.config.json: security.when.code must be a list of texts',
+    ])
+  })
+
+  it('block what verify.mjs blocks, or a finding would first be seen after the push', () => {
+    const { delivery, steps } = ownDelivery()
+    const all = [delivery.verify, ...Object.values(steps)].flatMap((part) => part?.steps ?? [])
+    const commands = all
+      .flatMap(({ command, scoped }) => [command, scoped])
+      .filter((command) => command?.includes('semgrep'))
+    // The option of Semgrep 1 knows these three names. Rules marked HIGH or CRITICAL cannot be asked for, only read in
+    // its result, as security.yml does.
+    const blocks = ownSettings().config.security.blocks.filter((name) => ['INFO', 'WARNING', 'ERROR'].includes(name))
+    for (const command of commands) {
+      const asked = command.filter((_, i) => command[i - 1] === '--severity')
+      if (asked.length) assert.deepEqual(asked.sort(), [...blocks].sort(), command.join(' '))
+    }
+  })
+
   it('hold the commands for the running stack to the same rules', () => {
     const stack = { exists: 'compose.yaml', changes: ['compose.yaml'], profiles: ['core'], after: ['ask {who}'] }
     assert.deepEqual(joinParts(general, { 'a.ci.json': { stack } }).problems, [
@@ -125,6 +149,9 @@ describe('the settings', () => {
       assert.throws(() => readConfig(tempRepo({ ...files, [file]: text })), UsageError, text)
     }
     assert.throws(() => readConfig('does-not-exist'), /ci\.config\.json is missing/)
+    // The version stands in one place: in the root's .nvmrc, once there is one.
+    assert.equal(read.versions.node, '26')
+    assert.equal(readConfig(tempRepo({ ...files, '.nvmrc': '27.1.0\n' })).versions.node, '27.1.0')
   })
 })
 
@@ -151,6 +178,14 @@ describe('the jobs of a check', () => {
     assert.deepEqual([plain.name, plain.runner, plain.timeoutMinutes], ['Tests', 'linux-runner', 15])
     const [own] = jobsOf({ ...check, runner: 'mac', timeoutMinutes: 5 }, config, everything)
     assert.deepEqual([own.runner, own.timeoutMinutes], ['mac', 5])
+  })
+
+  it("find the package manager's version in their own folder, or where the settings say, as with one workspace in the root", () => {
+    const manifest = (more) => jobsOf({ ...check, ...more }, config, everything)[0].manifest
+    assert.deepEqual(
+      [manifest({}), manifest({ folder: '.' }), manifest({ manifest: 'package.json' })],
+      ['app/package.json', 'package.json', 'package.json'],
+    )
   })
 
   it('have one commit, and the whole history when they compare with an earlier one', () => {

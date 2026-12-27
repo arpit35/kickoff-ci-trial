@@ -2,12 +2,13 @@
 #
 #   node infra/docker/stack.mjs          checks, writes .env, starts, waits until all is healthy, shows the addresses
 #   node infra/docker/stack.mjs down     stops everything and keeps the data
+#   node infra/docker/stack-try.mjs      whether it still starts from nothing, beside yours
 #
 # This file is the local stack only. What runs on a server has a Compose file of its own: docs/runbooks/release.md.
 #
-# Profiles: `core` is the database, the cache, the object storage and the mail catcher; `auth` is sign-in; `app` is our
-# own images, with what they need; `backup` is the store for copies of the database. `tools` holds what a script starts
-# for a moment and nobody starts by hand. `observability` is in infra/observability/compose.yaml.
+# Profiles: `core` is what the product needs besides its own code, `auth` is sign-in, `app` is our own images with what
+# they need, `backup` is the store for copies of the database. `tools` holds what a script starts for a moment and nobody
+# starts by hand. `observability` is in infra/observability/compose.yaml.
 #
 # Rules, which infra/docker/compose-lint.mjs holds every service to:
 # - A port is published on 127.0.0.1 only and moves with its *_HOST_PORT variable. With another COMPOSE_PROJECT_NAME
@@ -20,8 +21,10 @@ name: ${COMPOSE_PROJECT_NAME:-tidepool}
 include:
   - path: infra/observability/compose.yaml
 
-x-service: &service # CI sets on-failure:3, so that a container that cannot start gives up instead of starting for ever.
-  restart: ${STACK_RESTART:-unless-stopped}
+x-service: &service
+  # A container that cannot start gives up after three tries, where it can be seen, instead of starting for ever. After
+  # the machine was off, nothing starts by itself either: this stack runs while somebody works with it.
+  restart: ${STACK_RESTART:-on-failure:3}
   # A small first process that passes signals on and clears up after health checks.
   init: true
   # This log driver keeps a bounded number of files. Docker's default one grows until the disk is full.
@@ -64,6 +67,15 @@ x-backend: &backend
     OTEL_RESOURCE_ATTRIBUTES: deployment.environment.name=local
     # The current names of the HTTP measurements, which the dashboard and the alert use.
     OTEL_SEMCONV_STABILITY_OPT_IN: http
+
+# The health of a store that speaks S3.
+x-storage-health: &storage-health
+  test: [CMD, wget, -q, -O, /dev/null, 'http://127.0.0.1:8333/healthz']
+  interval: 5s
+  timeout: 3s
+  retries: 20
+  start_period: 120s
+  start_interval: 1s
 
 services:
   # The system of record. infra/docker/postgres/ makes the databases and roles on the first start of an empty volume.
@@ -170,13 +182,7 @@ services:
       - 127.0.0.1:${STORAGE_HOST_PORT:-8333}:8333
     volumes:
       - storage-data:/data
-    healthcheck: &storage-health
-      test: [CMD, wget, -q, -O, /dev/null, 'http://127.0.0.1:8333/healthz']
-      interval: 5s
-      timeout: 3s
-      retries: 20
-      start_period: 120s
-      start_interval: 1s
+    healthcheck: *storage-health
 
   # Stands in for the bucket of the backups: a second store with its own user and its own volume, because in production
   # it belongs to another account and another place. Only backup.mjs and restore.mjs know its keys.
@@ -338,7 +344,7 @@ services:
   #     start_period: 180s
   #     start_interval: 1s
 
-  # The image that goes to production, with one thing added: /api leads to the API of this stack.
+  # The image that goes to production. Where there is an API, one thing is added: /api leads to it.
   web:
     <<: *app
     build:
@@ -350,7 +356,11 @@ services:
       WEB_ENVIRONMENT: local
       WEB_SIGN_IN_URL: http://localhost:${KEYCLOAK_HOST_PORT:-8180}/realms/app
       WEB_TELEMETRY_URL: ${WEB_TELEMETRY_URL:-}
-      WEB_CSP_CONNECT_SRC: "'self' http://localhost:${KEYCLOAK_HOST_PORT:-8180} http://localhost:${STORAGE_HOST_PORT:-8333} ${WEB_TELEMETRY_URL:-}"
+      WEB_CSP_CONNECT_SRC: >-
+        'self'
+        http://localhost:${KEYCLOAK_HOST_PORT:-8180}
+        http://localhost:${STORAGE_HOST_PORT:-8333}
+        ${WEB_TELEMETRY_URL:-}
       # Empty: a browser that was once told "HTTPS only" for localhost refuses every other project on it.
       WEB_HSTS: ''
     ports:

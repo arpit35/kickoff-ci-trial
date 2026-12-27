@@ -13,6 +13,8 @@ enough: the detail is in the slice's report.
 
 ### Changed
 
+- M0, tools: the project's set-up is version 1.4.0; a slice runs only its own tests, and `verify.mjs --checkpoint` runs all of them every few slices.
+
 ### Fixed
 
 ### Security

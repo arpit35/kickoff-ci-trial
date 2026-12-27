@@ -86,5 +86,5 @@ minutes, then `docker compose stop api`; for TelemetrySilent `docker compose sto
 - `grafana/provisioning/alerting/local-mail.yaml` stays here. Production has its own way to reach a person.
 - Keep every trace with an error and a share of the others, and set a limit on what the store may cost per month.
 
-**Another store than Grafana's**: replace `exporters.alloy`, and the datasources, dashboards and alerts. The apps, the conventions and the cleaning stay as they are. **No web app**: delete `alloy/browser.alloy` with its port, `loki.write "browser"` in `exporters.alloy`, and the row "In the browser" of the dashboard. **No accounts**: delete the block for Keycloak in `infrastructure.alloy` and the alert SignInFailuresSpike.
+**Another store than Grafana's**: replace `exporters.alloy`, and the datasources, dashboards and alerts. The apps, the conventions and the cleaning stay as they are. **No web app**: delete `alloy/browser.alloy` with its port, `loki.write "browser"` in `exporters.alloy`, and the row "In the browser" of the dashboard. **No accounts any more**: delete the blocks for sign-in in `infrastructure.alloy` and the alert SignInFailuresSpike (`sign-in.yaml`).
 **No local Grafana stack at all**: leave this folder out; the apps can write their telemetry to the console (`OTEL_TRACES_EXPORTER=console`).

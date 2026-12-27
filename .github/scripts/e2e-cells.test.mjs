@@ -50,6 +50,16 @@ describe('the jobs of a milestone', () => {
     assert.throws(() => cells({ browsers: 'opera' }), /opera is not one of the browsers/)
   })
 
+  it('are none at all when the matrix names something and leaves it out as well, before anything is paid', () => {
+    const plan = matrix(['linux', 'macos (15)'], ['chromium', 'webkit'])
+    const leftOut = (what) => ({
+      milestones: [{ id: 'M0', matrix: { ...plan.milestones[0].matrix, leftOut: [{ what, why: 'x' }] } }],
+    })
+    assert.throws(() => cells({}, leftOut('macos')), /names macos and leaves it out as well/)
+    assert.throws(() => cells({ systems: 'linux' }, leftOut('webkit')), /names webkit and leaves it out as well/)
+    assert.equal(cells({}, leftOut('windows')).length, 2 * 2 * 2)
+  })
+
   it('find the runner by the name a system begins with, and can be narrowed by it', () => {
     const plan = matrix(['linux (runtime 3.11)', 'Linux (runtime 3.14)', 'macos'], ['chromium'])
     assert.deepEqual([...new Set(cells({}, plan).map((cell) => cell.runner))], ['linux-runner', 'mac-runner'])

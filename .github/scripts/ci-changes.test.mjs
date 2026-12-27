@@ -71,6 +71,26 @@ describe('what a change runs', () => {
     }
   })
 
+  it('starts a slow security check when one of its files changed, and one that no file is named for always', () => {
+    const tied = { ...config, security: { when: { code: ['**', '!research/**'], tools: ['research/**/*.mjs'] } } }
+    assert.deepEqual(plan(tied, ['research/PROGRESS.md'], everything).slow, {
+      code: false,
+      tools: false,
+      dependencies: true,
+    })
+    assert.deepEqual(plan(tied, ['app/main', 'research/a.mjs'], everything).slow, {
+      code: true,
+      tools: true,
+      dependencies: true,
+    })
+    assert.deepEqual(plan(tied, null, everything).slow, { code: true, tools: true, dependencies: true })
+    assert.deepEqual(
+      plan(config, ['x'], everything).slow,
+      { code: true, tools: true, dependencies: true },
+      'settings without `when`',
+    )
+  })
+
   it('says of each check why it does not run', () => {
     const { table } = plan(config, ['api/main', 'research/x'], (path) => path !== 'app/manifest')
     assert.deepEqual(table, [
@@ -247,6 +267,7 @@ describe('the command', () => {
       [[], ['make env'], [], ['p/x']],
     )
     assert.equal(written.unread, '""')
+    assert.deepEqual(settings.security.when, { code: true, tools: true, dependencies: true })
     assert.deepEqual(settings.images, { timeoutMinutes: 20, registry: 'registry.example' })
   })
 
