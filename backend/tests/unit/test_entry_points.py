@@ -3,6 +3,7 @@
 import asyncio
 import json
 import runpy
+import sys
 
 import httpx
 import pytest
@@ -29,7 +30,11 @@ def test_a_route_that_needs_the_services_names_what_was_forgotten() -> None:
         asyncio.run(ask("/readyz"))
 
 
-def test_the_document_is_printed_as_json(capsys: pytest.CaptureFixture[str]) -> None:
+def test_the_document_is_printed_as_json(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Another test may have imported it, and running a module that is there already warns.
+    monkeypatch.delitem(sys.modules, "api.openapi", raising=False)
     runpy.run_module("api.openapi", run_name="__main__")
     assert json.loads(capsys.readouterr().out) == make_app().openapi()
 
