@@ -48,6 +48,10 @@
     "parallel": 2,
     "env": { "CI": "true", "NO_COLOR": "1" },
     "imports": { "code": ["research/**/*.mjs"] },
+    "areas": [
+      { "code": "research/**/{name}.mjs", "tests": ["research/**/{name}*.test.mjs"] },
+      { "code": "research/artifact/src/**", "tests": ["research/artifact/*.test.mjs"] }
+    ],
     "records": [
       "research/PROGRESS.md", "research/delivery/actuals.csv", "research/delivery/followups.md",
       "research/delivery/decisions-log.md", "research/delivery/owner-actions.md", "research/delivery/reports/**",
@@ -91,16 +95,13 @@
       },
       {
         "id": "delivery-tools", "kind": "custom",
-        "inputs": [
-          "research/**/*.mjs", "research/delivery/delivery.config.json", "research/delivery/steps/*.json",
-          "research/artifact/src/**"
-        ],
+        "inputs": ["research/**/*.mjs", "research/artifact/src/**"],
         "tests": ["research/**/*.test.mjs"],
         "command": [
           "node", "--test", "--test-reporter=spec", "--test-reporter-destination=stdout", "--test-reporter=junit",
           "--test-reporter-destination={report}", "research/**/*.test.mjs"
         ],
-        "rerun": [
+        "scoped": [
           "node", "--test", "--test-reporter=spec", "--test-reporter-destination=stdout", "--test-reporter=junit",
           "--test-reporter-destination={report}", "{test}"
         ]

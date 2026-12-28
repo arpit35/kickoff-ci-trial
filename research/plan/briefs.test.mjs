@@ -278,7 +278,7 @@ test('a slice that starts from one whose validation is pending knows what may st
   assert.doesNotMatch(renderBrief(plan.slices[2], plan, {}, lane), /still being validated/)
 })
 
-test('a slice runs its own tests only, unless the settings ask for those its change reaches', (t) => {
+test('a builder runs its own tests only; the validator also those its change reaches, when the settings ask for them', (t) => {
   const briefs = (verify) => {
     const root = projectWith(t, (docs) => {
       Object.assign(docs['research/delivery/delivery.config.json'], { verify })
@@ -293,8 +293,10 @@ test('a slice runs its own tests only, unless the settings ask for those its cha
     assert.match(brief, /search the older tests for each name, text and state/)
   }
   const [builder, checker] = briefs({ sliceTests: 'reached' })
-  assert.match(builder, /--own --tests <files>`/)
-  assert.match(checker, /--check --specs <files>`, once[^]*no main flows are named yet/)
+  assert.match(builder, /\*\*Your own check, once\*\*[^\n]*--own`\. It finds your new and changed tests itself and runs no others/)
+  assert.match(checker, /--check --list-steps` shows .*`runsWhole`.*`--specs <files>` adds one/)
+  assert.match(checker, /--check`, once[^]*no main flows are named yet/)
+  assert.match(checker, /then `[^`]*--after-fix`/, 'the tool finds the tests of the repaired code itself')
 })
 
 test('both agents get the drawings of their screens, and the one that has to draw first is told so', (t) => {
@@ -320,7 +322,7 @@ test('both agents get the drawings of their screens, and the one that has to dra
     assert.match(brief, /- \*\*ONE\/list\*\* The list, `\/list`\. States: empty\. Drawn: .*`docs\/design\/calm\/screens\/list-1440\.png` \(1440 wide\)/)
     assert.match(brief, /Draft: `docs\/design\/calm\/drafts\/list\.html`\. Keep: The total stays in view\./)
   }
-  assert.match(builder, /\*\*ONE\/one\*\*.*Not drawn yet \(It follows the list\.\): draw it first/)
+  assert.match(builder, /\*\*ONE\/one\*\*.*Not drawn yet \(It follows the list\.\): draw it first.* \(draft and pictures: `docs\/design\/calm\/drafts\/one-one\.html`, `docs\/design\/calm\/screens\/one-one\/\*\*`\), name the pictures in/)
   assert.match(builder, /`research\/delivery\/reports\/S-002-<AREA>-<screen>\[-<state>\]-<width>\.png`/)
   assert.match(checker, /You did not build these screens, so you judge them/)
 })
